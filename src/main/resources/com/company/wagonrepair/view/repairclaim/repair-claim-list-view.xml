@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:c="http://jmix.io/schema/flowui/jpql-condition"
+      title="msg://RepairClaimListView.title"
+      focusComponent="repairClaimsDataGrid">
+    <data>
+        <collection id="repairClaimsDc"
+                    class="com.company.wagonrepair.entity.RepairClaim">
+            <fetchPlan extends="_base">
+                <property name="wagon" fetchPlan="_base"/>
+                <property name="detachmentStation" fetchPlan="_base"/>
+                <property name="depot" fetchPlan="_base"/>
+                <property name="previousRepair" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="repairClaimsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_RepairClaim e]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <actions>
+        <action id="selectAction" type="lookup_select"/>
+        <action id="discardAction" type="lookup_discard"/>
+    </actions>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="repairClaimsDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="repairClaimsDataGrid.createAction"/>
+                <button id="editButton" action="repairClaimsDataGrid.editAction"/>
+                <button id="removeButton" action="repairClaimsDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="repairClaimsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="repairClaimsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="repairClaimsDc"
+                  columnReorderingAllowed="true">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="number"/>
+                <column property="wagon"/>
+                <column property="detachmentStation"/>
+                <column property="detachmentDate"/>
+                <column property="depot"/>
+                <column property="guarantee"/>
+                <column property="previousRepair"/>
+                <column property="status"/>
+            </columns>
+        </dataGrid>
+        <hbox id="lookupActions" visible="false">
+            <button id="selectButton" action="selectAction"/>
+            <button id="discardButton" action="discardAction"/>
+        </hbox>
+    </layout>
+</view>

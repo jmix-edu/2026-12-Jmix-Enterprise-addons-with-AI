@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://ContractDetailView.title"
+      focusComponent="form">
+    <data>
+        <instance id="contractDc"
+                  class="com.company.wagonrepair.entity.Contract">
+            <fetchPlan extends="_base">
+                <property name="depot" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="contractDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="form" dataContainer="contractDc">
+            <responsiveSteps>
+                <responsiveStep minWidth="0" columns="1"/>
+                <responsiveStep minWidth="40em" columns="2"/>
+            </responsiveSteps>
+            <textField id="numberField" property="number"/>
+            <datePicker id="contractDateField" property="contractDate"/>
+            <entityPicker id="depotField" property="depot">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <select id="repairKindField" property="repairKind"/>
+            <datePicker id="validFromField" property="validFrom"/>
+            <datePicker id="validToField" property="validTo"/>
+            <fileStorageUploadField id="documentField" property="document" clearButtonVisible="true" fileNameVisible="true"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

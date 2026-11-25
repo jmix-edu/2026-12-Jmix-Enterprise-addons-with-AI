@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://TechClaimDetailView.title"
+      focusComponent="form">
+    <data>
+        <instance id="techClaimDc"
+                  class="com.company.wagonrepair.entity.TechClaim">
+            <fetchPlan extends="_base">
+                <property name="repeatedRepair" fetchPlan="_base"/>
+                <property name="originalRepair" fetchPlan="_base"/>
+                <property name="contractor" fetchPlan="_base"/>
+                <property name="files" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="techClaimDl"/>
+            <collection id="filesDc" property="files"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="form" dataContainer="techClaimDc">
+            <responsiveSteps>
+                <responsiveStep minWidth="0" columns="1"/>
+                <responsiveStep minWidth="40em" columns="2"/>
+            </responsiveSteps>
+            <textField id="numberField" property="number"/>
+            <entityPicker id="repeatedRepairField" property="repeatedRepair">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <entityPicker id="originalRepairField" property="originalRepair">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <entityPicker id="contractorField" property="contractor">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <textField id="amountField" property="amount"/>
+            <select id="stageField" property="stage"/>
+            <datePicker id="stageDeadlineField" property="stageDeadline"/>
+            <textArea id="descriptionField" property="description" colspan="2"/>
+        </formLayout>
+        <h4 text="msg://com.company.wagonrepair.entity/TechClaim.files"/>
+        <hbox id="filesButtonsPanel" wrap="true" width="100%">
+            <button action="filesDataGrid.createAction"/>
+            <button action="filesDataGrid.editAction"/>
+            <button action="filesDataGrid.removeAction"/>
+        </hbox>
+        <dataGrid id="filesDataGrid" dataContainer="filesDc" width="100%" minHeight="20em">
+            <actions>
+                <action id="createAction" type="list_create">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                    </properties>
+                </action>
+                <action id="editAction" type="list_edit">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                    </properties>
+                </action>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns>
+                <column property="name"/>
+            </columns>
+        </dataGrid>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

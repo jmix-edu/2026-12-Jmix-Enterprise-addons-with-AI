@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
@@ -26,6 +27,7 @@ import javax.sql.DataSource;
 @StyleSheet(JmixAura.STYLESHEET)
 @StyleSheet("themes/wagon-repair-aura/styles.css")
 @PWA(name = "Ремонт вагонов", shortName = "Ремонт вагонов", offline = false)
+@EnableScheduling
 @SpringBootApplication
 public class WagonRepairApplication implements AppShellConfigurator {
 

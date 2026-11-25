@@ -1,0 +1,60 @@
+package com.company.wagonrepair.security;
+
+import com.company.wagonrepair.entity.*;
+import io.jmix.security.model.EntityAttributePolicyAction;
+import io.jmix.security.model.EntityPolicyAction;
+import io.jmix.security.role.annotation.EntityAttributePolicy;
+import io.jmix.security.role.annotation.EntityPolicy;
+import io.jmix.security.role.annotation.ResourceRole;
+import io.jmix.securityflowui.role.annotation.MenuPolicy;
+import io.jmix.securityflowui.role.annotation.ViewPolicy;
+
+/**
+ * Юрист: ведёт претензии и договоры, ремонты и заявки только смотрит.
+ */
+@ResourceRole(name = "Юрист", code = LawyerRole.CODE)
+public interface LawyerRole {
+
+    String CODE = "lawyer";
+
+    @EntityAttributePolicy(entityClass = RepairClaim.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = RepairClaim.class, actions = EntityPolicyAction.READ)
+    void repairClaim();
+
+    @EntityAttributePolicy(entityClass = Repair.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Repair.class, actions = EntityPolicyAction.READ)
+    void repair();
+
+    @EntityAttributePolicy(entityClass = DocumentPacket.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = DocumentPacket.class, actions = EntityPolicyAction.READ)
+    void documentPacket();
+
+    @EntityAttributePolicy(entityClass = TechClaim.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = TechClaim.class, actions = EntityPolicyAction.ALL)
+    @EntityAttributePolicy(entityClass = TechClaimFile.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = TechClaimFile.class, actions = EntityPolicyAction.ALL)
+    void techClaim();
+
+    @EntityAttributePolicy(entityClass = Railway.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Railway.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = Station.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Station.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = Contractor.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Contractor.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = Depot.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Depot.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = Contract.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = Contract.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
+    @EntityAttributePolicy(entityClass = Wagon.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Wagon.class, actions = EntityPolicyAction.READ)
+    void dictionaries();
+
+    @MenuPolicy(menuIds = {"wr_RepairClaim.list", "wr_Repair.list", "wr_DocumentPacket.list", "wr_TechClaim.list",
+            "wr_Wagon.list", "wr_Depot.list", "wr_Contract.list", "wr_Contractor.list", "wr_Station.list", "wr_Railway.list"})
+    @ViewPolicy(viewIds = {"wr_RepairClaim.list", "wr_RepairClaim.detail", "wr_Repair.list", "wr_Repair.detail",
+            "wr_DocumentPacket.list", "wr_DocumentPacket.detail", "wr_TechClaim.list", "wr_TechClaim.detail",
+            "wr_TechClaimFile.detail", "wr_Wagon.list", "wr_Wagon.detail", "wr_Depot.list", "wr_Depot.detail",
+            "wr_Contract.list", "wr_Contract.detail", "wr_Contractor.list", "wr_Contractor.detail",
+            "wr_Station.list", "wr_Station.detail", "wr_Railway.list", "wr_Railway.detail"})
+    void screens();
+}

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:c="http://jmix.io/schema/flowui/jpql-condition"
+      title="msg://WagonListView.title"
+      focusComponent="wagonsDataGrid">
+    <data>
+        <collection id="wagonsDc"
+                    class="com.company.wagonrepair.entity.Wagon">
+            <fetchPlan extends="_base">
+                <property name="currentStation" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="wagonsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Wagon e]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <actions>
+        <action id="selectAction" type="lookup_select"/>
+        <action id="discardAction" type="lookup_discard"/>
+    </actions>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="wagonsDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="wagonsDataGrid.createAction"/>
+                <button id="editButton" action="wagonsDataGrid.editAction"/>
+                <button id="removeButton" action="wagonsDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="wagonsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="wagonsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="wagonsDc"
+                  columnReorderingAllowed="true">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="number"/>
+                <column property="wagonType"/>
+                <column property="currentStation"/>
+            </columns>
+        </dataGrid>
+        <hbox id="lookupActions" visible="false">
+            <button id="selectButton" action="selectAction"/>
+            <button id="discardButton" action="discardAction"/>
+        </hbox>
+    </layout>
+</view>

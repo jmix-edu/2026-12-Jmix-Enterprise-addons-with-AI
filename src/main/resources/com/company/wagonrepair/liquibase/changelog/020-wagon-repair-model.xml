@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS">
+    <changeSet id="1" author="wagon-repair">
+        <createTable tableName="WR_RAILWAY">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_RAILWAY"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CODE" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="2" author="wagon-repair">
+        <createTable tableName="WR_STATION">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_STATION"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CODE" type="VARCHAR(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="RAILWAY_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="LATITUDE" type="DOUBLE PRECISION"/>
+            <column name="LONGITUDE" type="DOUBLE PRECISION"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="3" author="wagon-repair">
+        <createTable tableName="WR_CONTRACTOR">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_CONTRACTOR"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="INN" type="VARCHAR(12)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="4" author="wagon-repair">
+        <createTable tableName="WR_DEPOT">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_DEPOT"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CODE" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CONTRACTOR_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATION_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="LATITUDE" type="DOUBLE PRECISION"/>
+            <column name="LONGITUDE" type="DOUBLE PRECISION"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="5" author="wagon-repair">
+        <createTable tableName="WR_CONTRACT">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_CONTRACT"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CONTRACT_DATE" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DEPOT_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REPAIR_KIND" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VALID_FROM" type="DATE"/>
+            <column name="VALID_TO" type="DATE"/>
+            <column name="DOCUMENT" type="VARCHAR(1024)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="6" author="wagon-repair">
+        <createTable tableName="WR_WAGON">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_WAGON"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="WAGON_TYPE" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CURRENT_STATION_ID" type="UUID"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="7" author="wagon-repair">
+        <createTable tableName="WR_REPAIR_CLAIM">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_REPAIR_CLAIM"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="WAGON_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DETACHMENT_STATION_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DETACHMENT_DATE" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DEPOT_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="GUARANTEE" type="BOOLEAN"/>
+            <column name="PREVIOUS_REPAIR_ID" type="UUID"/>
+            <column name="STATUS" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="COMMENT" type="CLOB"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="8" author="wagon-repair">
+        <createTable tableName="WR_REPAIR">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_REPAIR"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="WAGON_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DEPOT_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REPAIR_CLAIM_ID" type="UUID"/>
+            <column name="REPAIR_KIND" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="START_DATE" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="END_DATE" type="DATE"/>
+            <column name="COST" type="NUMERIC(19, 2)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="9" author="wagon-repair">
+        <createTable tableName="WR_TECH_CLAIM">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_TECH_CLAIM"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REPEATED_REPAIR_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ORIGINAL_REPAIR_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CONTRACTOR_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="AMOUNT" type="NUMERIC(19, 2)"/>
+            <column name="STAGE" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STAGE_DEADLINE" type="DATE"/>
+            <column name="DESCRIPTION" type="CLOB"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="10" author="wagon-repair">
+        <createTable tableName="WR_TECH_CLAIM_FILE">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_TECH_CLAIM_FILE"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TECH_CLAIM_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DOCUMENT" type="VARCHAR(1024)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="11" author="wagon-repair">
+        <createTable tableName="WR_DOCUMENT_PACKET">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_DOCUMENT_PACKET"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REPAIR_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATUS" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATUS_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="12" author="wagon-repair">
+        <createTable tableName="WR_DEPOT_STATION_LINK">
+            <column name="DEPOT_ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_DEPOT_STATION_LINK"/>
+            </column>
+            <column name="STATION_ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_DEPOT_STATION_LINK"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="13" author="wagon-repair">
+        <createIndex indexName="IDX_WR_RAILWAY_UNQ_CODE" tableName="WR_RAILWAY" unique="true">
+            <column name="CODE"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="14" author="wagon-repair">
+        <createIndex indexName="IDX_WR_STATION_UNQ_CODE" tableName="WR_STATION" unique="true">
+            <column name="CODE"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="15" author="wagon-repair">
+        <createIndex indexName="IDX_WR_STATION_RAILWAY" tableName="WR_STATION">
+            <column name="RAILWAY_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="RAILWAY_ID" baseTableName="WR_STATION"
+                                 constraintName="FK_WR_STATION_ON_RAILWAY"
+                                 referencedColumnNames="ID" referencedTableName="WR_RAILWAY"/>
+    </changeSet>
+    <changeSet id="16" author="wagon-repair">
+        <createIndex indexName="IDX_WR_CONTRACTOR_UNQ_INN" tableName="WR_CONTRACTOR" unique="true">
+            <column name="INN"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="17" author="wagon-repair">
+        <createIndex indexName="IDX_WR_DEPOT_UNQ_CODE" tableName="WR_DEPOT" unique="true">
+            <column name="CODE"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="18" author="wagon-repair">
+        <createIndex indexName="IDX_WR_DEPOT_CONTRACTOR" tableName="WR_DEPOT">
+            <column name="CONTRACTOR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="CONTRACTOR_ID" baseTableName="WR_DEPOT"
+                                 constraintName="FK_WR_DEPOT_ON_CONTRACTOR"
+                                 referencedColumnNames="ID" referencedTableName="WR_CONTRACTOR"/>
+    </changeSet>
+    <changeSet id="19" author="wagon-repair">
+        <createIndex indexName="IDX_WR_DEPOT_STATION" tableName="WR_DEPOT">
+            <column name="STATION_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="STATION_ID" baseTableName="WR_DEPOT"
+                                 constraintName="FK_WR_DEPOT_ON_STATION"
+                                 referencedColumnNames="ID" referencedTableName="WR_STATION"/>
+    </changeSet>
+    <changeSet id="20" author="wagon-repair">
+        <addForeignKeyConstraint baseColumnNames="DEPOT_ID" baseTableName="WR_DEPOT_STATION_LINK"
+                                 constraintName="FK_DEPOT_STATION_LINK_ON_DEPOT" referencedColumnNames="ID"
+                                 referencedTableName="WR_DEPOT"/>
+    </changeSet>
+    <changeSet id="21" author="wagon-repair">
+        <addForeignKeyConstraint baseColumnNames="STATION_ID" baseTableName="WR_DEPOT_STATION_LINK"
+                                 constraintName="FK_DEPOT_STATION_LINK_ON_STATION" referencedColumnNames="ID"
+                                 referencedTableName="WR_STATION"/>
+    </changeSet>
+    <changeSet id="22" author="wagon-repair">
+        <createIndex indexName="IDX_WR_CONTRACT_UNQ_NUMBER" tableName="WR_CONTRACT" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="23" author="wagon-repair">
+        <createIndex indexName="IDX_WR_CONTRACT_DEPOT" tableName="WR_CONTRACT">
+            <column name="DEPOT_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="DEPOT_ID" baseTableName="WR_CONTRACT"
+                                 constraintName="FK_WR_CONTRACT_ON_DEPOT"
+                                 referencedColumnNames="ID" referencedTableName="WR_DEPOT"/>
+    </changeSet>
+    <changeSet id="24" author="wagon-repair">
+        <createIndex indexName="IDX_WR_WAGON_UNQ_NUMBER" tableName="WR_WAGON" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="25" author="wagon-repair">
+        <createIndex indexName="IDX_WR_WAGON_CURRENT_STATION" tableName="WR_WAGON">
+            <column name="CURRENT_STATION_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="CURRENT_STATION_ID" baseTableName="WR_WAGON"
+                                 constraintName="FK_WR_WAGON_ON_CURRENT_STATION"
+                                 referencedColumnNames="ID" referencedTableName="WR_STATION"/>
+    </changeSet>
+    <changeSet id="26" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_CLAIM_UNQ_NUMBER" tableName="WR_REPAIR_CLAIM" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="27" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_CLAIM_WAGON" tableName="WR_REPAIR_CLAIM">
+            <column name="WAGON_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="WAGON_ID" baseTableName="WR_REPAIR_CLAIM"
+                                 constraintName="FK_WR_REPAIR_CLAIM_ON_WAGON"
+                                 referencedColumnNames="ID" referencedTableName="WR_WAGON"/>
+    </changeSet>
+    <changeSet id="28" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_CLAIM_DETACHMENT_STATION" tableName="WR_REPAIR_CLAIM">
+            <column name="DETACHMENT_STATION_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="DETACHMENT_STATION_ID" baseTableName="WR_REPAIR_CLAIM"
+                                 constraintName="FK_WR_REPAIR_CLAIM_ON_DETACHMENT_STATION"
+                                 referencedColumnNames="ID" referencedTableName="WR_STATION"/>
+    </changeSet>
+    <changeSet id="29" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_CLAIM_DEPOT" tableName="WR_REPAIR_CLAIM">
+            <column name="DEPOT_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="DEPOT_ID" baseTableName="WR_REPAIR_CLAIM"
+                                 constraintName="FK_WR_REPAIR_CLAIM_ON_DEPOT"
+                                 referencedColumnNames="ID" referencedTableName="WR_DEPOT"/>
+    </changeSet>
+    <changeSet id="30" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_CLAIM_PREVIOUS_REPAIR" tableName="WR_REPAIR_CLAIM">
+            <column name="PREVIOUS_REPAIR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="PREVIOUS_REPAIR_ID" baseTableName="WR_REPAIR_CLAIM"
+                                 constraintName="FK_WR_REPAIR_CLAIM_ON_PREVIOUS_REPAIR"
+                                 referencedColumnNames="ID" referencedTableName="WR_REPAIR"/>
+    </changeSet>
+    <changeSet id="31" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_UNQ_NUMBER" tableName="WR_REPAIR" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="32" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_WAGON" tableName="WR_REPAIR">
+            <column name="WAGON_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="WAGON_ID" baseTableName="WR_REPAIR"
+                                 constraintName="FK_WR_REPAIR_ON_WAGON"
+                                 referencedColumnNames="ID" referencedTableName="WR_WAGON"/>
+    </changeSet>
+    <changeSet id="33" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_DEPOT" tableName="WR_REPAIR">
+            <column name="DEPOT_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="DEPOT_ID" baseTableName="WR_REPAIR"
+                                 constraintName="FK_WR_REPAIR_ON_DEPOT"
+                                 referencedColumnNames="ID" referencedTableName="WR_DEPOT"/>
+    </changeSet>
+    <changeSet id="34" author="wagon-repair">
+        <createIndex indexName="IDX_WR_REPAIR_REPAIR_CLAIM" tableName="WR_REPAIR">
+            <column name="REPAIR_CLAIM_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="REPAIR_CLAIM_ID" baseTableName="WR_REPAIR"
+                                 constraintName="FK_WR_REPAIR_ON_REPAIR_CLAIM"
+                                 referencedColumnNames="ID" referencedTableName="WR_REPAIR_CLAIM"/>
+    </changeSet>
+    <changeSet id="35" author="wagon-repair">
+        <createIndex indexName="IDX_WR_TECH_CLAIM_UNQ_NUMBER" tableName="WR_TECH_CLAIM" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="36" author="wagon-repair">
+        <createIndex indexName="IDX_WR_TECH_CLAIM_REPEATED_REPAIR" tableName="WR_TECH_CLAIM">
+            <column name="REPEATED_REPAIR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="REPEATED_REPAIR_ID" baseTableName="WR_TECH_CLAIM"
+                                 constraintName="FK_WR_TECH_CLAIM_ON_REPEATED_REPAIR"
+                                 referencedColumnNames="ID" referencedTableName="WR_REPAIR"/>
+    </changeSet>
+    <changeSet id="37" author="wagon-repair">
+        <createIndex indexName="IDX_WR_TECH_CLAIM_ORIGINAL_REPAIR" tableName="WR_TECH_CLAIM">
+            <column name="ORIGINAL_REPAIR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="ORIGINAL_REPAIR_ID" baseTableName="WR_TECH_CLAIM"
+                                 constraintName="FK_WR_TECH_CLAIM_ON_ORIGINAL_REPAIR"
+                                 referencedColumnNames="ID" referencedTableName="WR_REPAIR"/>
+    </changeSet>
+    <changeSet id="38" author="wagon-repair">
+        <createIndex indexName="IDX_WR_TECH_CLAIM_CONTRACTOR" tableName="WR_TECH_CLAIM">
+            <column name="CONTRACTOR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="CONTRACTOR_ID" baseTableName="WR_TECH_CLAIM"
+                                 constraintName="FK_WR_TECH_CLAIM_ON_CONTRACTOR"
+                                 referencedColumnNames="ID" referencedTableName="WR_CONTRACTOR"/>
+    </changeSet>
+    <changeSet id="39" author="wagon-repair">
+        <createIndex indexName="IDX_WR_TECH_CLAIM_FILE_TECH_CLAIM" tableName="WR_TECH_CLAIM_FILE">
+            <column name="TECH_CLAIM_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="TECH_CLAIM_ID" baseTableName="WR_TECH_CLAIM_FILE"
+                                 constraintName="FK_WR_TECH_CLAIM_FILE_ON_TECH_CLAIM" onDelete="CASCADE"
+                                 referencedColumnNames="ID" referencedTableName="WR_TECH_CLAIM"/>
+    </changeSet>
+    <changeSet id="40" author="wagon-repair">
+        <createIndex indexName="IDX_WR_DOCUMENT_PACKET_UNQ_NUMBER" tableName="WR_DOCUMENT_PACKET" unique="true">
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="41" author="wagon-repair">
+        <createIndex indexName="IDX_WR_DOCUMENT_PACKET_REPAIR" tableName="WR_DOCUMENT_PACKET">
+            <column name="REPAIR_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="REPAIR_ID" baseTableName="WR_DOCUMENT_PACKET"
+                                 constraintName="FK_WR_DOCUMENT_PACKET_ON_REPAIR"
+                                 referencedColumnNames="ID" referencedTableName="WR_REPAIR"/>
+    </changeSet>
+    <changeSet id="100" author="wagon-repair">
+        <addColumn tableName="WR_USER">
+            <column name="DEPOT_ID" type="UUID"/>
+        </addColumn>
+    </changeSet>
+    <changeSet id="101" author="wagon-repair">
+        <createIndex indexName="IDX_WR_USER_DEPOT" tableName="WR_USER">
+            <column name="DEPOT_ID"/>
+        </createIndex>
+
+        <addForeignKeyConstraint baseColumnNames="DEPOT_ID" baseTableName="WR_USER"
+                                 constraintName="FK_WR_USER_ON_DEPOT" referencedColumnNames="ID"
+                                 referencedTableName="WR_DEPOT"/>
+    </changeSet>
+</databaseChangeLog>

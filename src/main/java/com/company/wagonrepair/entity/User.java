@@ -1,8 +1,10 @@
 package com.company.wagonrepair.entity;
 
+import io.jmix.core.DeletePolicy;
 import io.jmix.core.HasTimeZone;
 import io.jmix.core.annotation.Secret;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
+import io.jmix.core.entity.annotation.OnDeleteInverse;
 import io.jmix.core.entity.annotation.SystemLevel;
 import io.jmix.core.metamodel.annotation.DependsOnProperties;
 import io.jmix.core.metamodel.annotation.InstanceName;
@@ -19,7 +21,8 @@ import java.util.UUID;
 @JmixEntity
 @Entity(name = "wr_User")
 @Table(name = "WR_USER", indexes = {
-        @Index(name = "IDX_WR_USER_ON_USERNAME", columnList = "USERNAME", unique = true)
+        @Index(name = "IDX_WR_USER_ON_USERNAME", columnList = "USERNAME", unique = true),
+        @Index(name = "IDX_WR_USER_DEPOT", columnList = "DEPOT_ID")
 })
 public class User implements JmixUserDetails, HasTimeZone {
 
@@ -56,12 +59,25 @@ public class User implements JmixUserDetails, HasTimeZone {
     @Column(name = "TIME_ZONE_ID")
     private String timeZoneId;
 
+    @OnDeleteInverse(DeletePolicy.DENY)
+    @JoinColumn(name = "DEPOT_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Depot depot;
+
     @PasswordChangeRequired
     @Column(name = "PASSWORD_CHANGE_REQUIRED")
     private Boolean passwordChangeRequired = false;
 
     @Transient
     private Collection<? extends GrantedAuthority> authorities;
+
+    public Depot getDepot() {
+        return depot;
+    }
+
+    public void setDepot(final Depot depot) {
+        this.depot = depot;
+    }
 
     public UUID getId() {
         return id;

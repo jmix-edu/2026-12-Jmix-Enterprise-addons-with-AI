@@ -5,7 +5,9 @@
     <data>
         <instance id="userDc"
                   class="com.company.wagonrepair.entity.User">
-            <fetchPlan extends="_base"/>
+            <fetchPlan extends="_base">
+                <property name="depot" fetchPlan="_base"/>
+            </fetchPlan>
             <loader/>
         </instance>
     </data>
@@ -31,6 +33,12 @@
             <textField id="lastNameField" property="lastName"/>
             <textField id="emailField" property="email"/>
             <comboBox id="timeZoneField" property="timeZoneId" clearButtonVisible="true"/>
+            <entityPicker id="depotField" property="depot">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
             <checkbox id="activeField" property="active"/>
         </formLayout>
         <hbox id="detailActions">

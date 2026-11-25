@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <menu-config xmlns="http://jmix.io/schema/flowui/menu">
 
-    <menu id="application" title="msg://com.company.wagonrepair/menu.application.title" opened="true">
+    <menu id="repair" title="msg://com.company.wagonrepair/menu.repair.title" opened="true">
+        <item view="wr_RepairClaim.list" title="msg://com.company.wagonrepair.view.repairclaim/RepairClaimListView.title"/>
+        <item view="wr_Repair.list" title="msg://com.company.wagonrepair.view.repair/RepairListView.title"/>
+        <item view="wr_DocumentPacket.list" title="msg://com.company.wagonrepair.view.documentpacket/DocumentPacketListView.title"/>
+    </menu>
+    <menu id="claims" title="msg://com.company.wagonrepair/menu.claims.title" opened="true">
+        <item view="wr_TechClaim.list" title="msg://com.company.wagonrepair.view.techclaim/TechClaimListView.title"/>
+    </menu>
+    <menu id="dictionaries" title="msg://com.company.wagonrepair/menu.dictionaries.title" opened="true">
+        <item view="wr_Wagon.list" title="msg://com.company.wagonrepair.view.wagon/WagonListView.title"/>
+        <item view="wr_Depot.list" title="msg://com.company.wagonrepair.view.depot/DepotListView.title"/>
+        <item view="wr_Contract.list" title="msg://com.company.wagonrepair.view.contract/ContractListView.title"/>
+        <item view="wr_Contractor.list" title="msg://com.company.wagonrepair.view.contractor/ContractorListView.title"/>
+        <item view="wr_Station.list" title="msg://com.company.wagonrepair.view.station/StationListView.title"/>
+        <item view="wr_Railway.list" title="msg://com.company.wagonrepair.view.railway/RailwayListView.title"/>
+    </menu>
+    <menu id="application" title="msg://com.company.wagonrepair/menu.application.title" opened="false">
         <item view="wr_User.list" title="msg://com.company.wagonrepair.view.user/UserListView.title"/>
     </menu>
 
