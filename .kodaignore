@@ -1,0 +1,5 @@
+src/main/bundles/
+node_modules/
+src/main/frontend/generated/
+.jmix/
+build/
