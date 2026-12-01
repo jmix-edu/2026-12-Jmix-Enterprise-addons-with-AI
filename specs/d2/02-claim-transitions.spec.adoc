@@ -1,0 +1,116 @@
+= D2-03. Допустимые переходы статуса заявки
+:status: approved
+:date: 2026-12-01
+:author: Koda
+:day: d2
+
+== 1. Цель
+
+Статус `RepairClaim` меняется только по цепочке `NEW -> ACCEPTED | REJECTED`,
+`ACCEPTED -> IN_WORK | REJECTED`, `IN_WORK -> DONE`; `DONE` и `REJECTED` —
+терминальные. Недопустимый переход отклоняется при любом сохранении через
+`DataManager`; на доске карточка возвращается в прежнюю колонку, пользователь
+видит русское сообщение.
+
+== 2. Решение
+
+Правило — в одном месте, проверка — на уровне персистентности
+(`EntityChangedEvent` до коммита), а не в экране: так оно действует и для доски,
+и для карточки заявки, и для любого кода через `DataManager`.
+
+[cols="3,1,4",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `service/RepairClaimStatusRules.java` | создать
+| `final class` со `static boolean isAllowed(RepairClaimStatus from, RepairClaimStatus to)`
+ по неизменяемой карте переходов §1; `null` с любой стороны — `false`.
+
+| `exception/IllegalClaimStatusTransitionException.java` | создать
+| `extends RuntimeException`, конструктор принимает готовый локализованный текст.
+
+| `listener/RepairClaimEventListener.java` | создать
+| `@Component`, `@EventListener` на `EntityChangedEvent<RepairClaim>`: выход, если тип не
+ `UPDATED` или `!getChanges().isChanged("status")`; `from` — из `getOldValue("status")`
+ (`String` -> `fromId`, enum — как есть), `to` — `dataManager.load(event.getEntityId()).one().getStatus()`;
+ при недопустимом переходе — исключение с текстом `messages.formatMessage(
+ "com.company.wagonrepair.entity", "RepairClaim.status.transition", caption(from), caption(to))`,
+ где `caption` — `messages.getMessage(status)` или `"—"` для `null`. Исключение до коммита
+ откатывает сохранение.
+
+| `exception/IllegalClaimStatusTransitionExceptionHandler.java` | создать
+| `@Component extends AbstractUiExceptionHandler`; `canHandle` — true, если исключение есть и
+ в цепочке `getCause()` (Jmix может обернуть); `doHandle` показывает найденный текст через
+ `Notifications.Type.ERROR`. Нужен для карточки заявки и прочих UI-путей.
+
+| `view/repairclaim/RepairClaimBoardView.java` | изменить
+| `@Autowired DataManager dataManager`, `@Autowired Notifications notifications`,
+ `@ViewComponent CollectionLoader<RepairClaim> claimsDl`, `@ViewComponent DataContext dataContext`;
+ `@Install(to = "claimsKanban", subject = "saveDelegate") public void onClaimSave(RepairClaim claim)`:
+ `try { dataManager.save(claim); } catch (IllegalClaimStatusTransitionException e) { notifications.create(
+ e.getMessage()).withType(ERROR).show(); } finally { dataContext.evictModified(); claimsDl.load(); }` —
+ сообщение показываем здесь, исключение не пробрасываем; перезагрузка возвращает карточку
+ в прежнюю колонку при отказе и показывает статус из БД при успехе. `public` — тест зовёт напрямую.
+
+| `.../view/repairclaim/repair-claim-board-view.xml` | изменить
+| Убрать `autoSave="true"` (иначе компонент ставит свой делегат вместо нашего).
+
+| `messages_ru.properties` | изменить
+| `com.company.wagonrepair.entity/RepairClaim.status.transition=Недопустимый переход статуса заявки: «%s» → «%s»`
+
+| `src/test/java/.../repairclaim/RepairClaimStatusTransitionTest.java` | создать | §3.
+| `src/test/java/.../repairclaim/RepairClaimBoardTest.java` | изменить | §3.
+|===
+
+Отвергнуто: `autoSave` + `DataContext.save()` — при отказе карточка остаётся в
+новой колонке; `EntitySavingEvent` — нет прежнего значения статуса; проверка
+только в экране — не покрывает `DataManager`. Схема БД, роли, меню и другие
+экраны не меняются.
+
+== 3. Тесты
+
+`RepairClaimStatusTransitionTest` — интеграционный (`@SpringBootTest`,
+`@ExtendWith(AuthenticatedAsAdmin.class)`, `@ActiveProfiles("test")`, образец —
+`RepairDatesTest`): заявка создаётся через `DataManager` со ссылками из учебных
+данных, удаляется в `@AfterEach`.
+
+. Создание в любом статусе (`NEW`, `DONE`, `REJECTED`) проходит.
+. Каждый допустимый переход §1 сохраняется, статус читается обратно.
+. Недопустимые переходы (`DONE -> *`, `REJECTED -> *`, `NEW -> IN_WORK`, `IN_WORK -> ACCEPTED`,
+   обратные) бросают `IllegalClaimStatusTransitionException` с русским текстом; в БД статус прежний.
+
+`RepairClaimBoardTest` — статусы учебных заявок не трогать, работать со своей:
+
+. `boardOpensWithClaims` — без изменений.
+. `statusChangeIsPersisted` — своя заявка в `NEW`, взять из `claimsDc`, `setStatus(ACCEPTED)`,
+   вызвать `onClaimSave`; в БД `ACCEPTED`, номер/вагон/депо на месте.
+. `invalidTransitionReturnsCard` — `setStatus(DONE)` из `NEW`, вызвать `onClaimSave`; в БД `NEW`
+   и в `claimsDc.getItemOrNull(id)` статус `NEW` — карточка вернулась в прежнюю колонку.
+
+== 4. Критерии приёмки и проверка
+
+Gate 1: Jmix-aware инспекция каждого файла (или `compileJava` + сверка: в XML нет
+`autoSave`, id `claimsKanban` совпадает с `@Install`, ключ бандла — с `formatMessage`).
+
+Gate 2: `./gradlew clean test` в основном режиме — зелёный, включая
+`RepairClaimStatusTransitionTest`, `RepairClaimBoardTest` и существующие
+`StandSmokeTest`, `MainViewTabsTest`, `RolesTest`, `UserTest`, `UserUiTest`,
+`RepairDatesTest`, `TechClaimDraftTest`, `RepairGroupingTest`.
+
+Gate 3 — вручную (`admin/admin` -> Ремонты -> Доска заявок):
+
+. «Новая» -> «Принята» -> «В работе» -> «Выполнена»: каждый перенос сохраняется, после F5
+   карточка в той же колонке.
+. «Выполнена» -> «Новая»: карточка сразу возвращается в «Выполнена», снизу сообщение
+   «Недопустимый переход статуса заявки: «Выполнена» → «Новая»», в списке статус не изменился.
+. «Новая» -> «В работе», «Принята» -> «Новая»: то же поведение.
+. Карточка заявки (`wr_RepairClaim.detail`): недопустимый статус -> «Сохранить и закрыть»:
+   карточка не закрывается, показано то же сообщение.
+
+== 5. Риски
+
+* `EntityChangedEvent` срабатывает после flush — откат идёт по исключению; при пакетном
+  сохранении откатывается вся пачка.
+* Демо-данные создают заявки сразу в `IN_WORK`/`DONE` — это `CREATED`, правило их не касается.
+* Перезагрузка контейнера на каждый перенос приемлема для учебного объёма; при росте данных
+  заменить на `claimsDc.replaceItem(...)`.
