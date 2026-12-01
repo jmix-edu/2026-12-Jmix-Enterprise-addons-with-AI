@@ -11,17 +11,17 @@ import com.vaadin.flow.router.Route;
 import io.jmix.core.Messages;
 import io.jmix.core.usersubstitution.CurrentUserSubstitution;
 import io.jmix.flowui.UiComponents;
-import io.jmix.flowui.app.main.StandardMainView;
 import io.jmix.flowui.view.Install;
 import io.jmix.flowui.view.ViewController;
 import io.jmix.flowui.view.ViewDescriptor;
+import io.jmix.tabbedmode.app.main.StandardTabbedModeMainView;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 
 @Route("")
 @ViewController(id = "wr_MainView")
 @ViewDescriptor(path = "main-view.xml")
-public class MainView extends StandardMainView {
+public class MainView extends StandardTabbedModeMainView {
 
     @Autowired
     private Messages messages;

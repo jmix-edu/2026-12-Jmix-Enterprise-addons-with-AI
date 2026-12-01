@@ -44,6 +44,7 @@ dependencies {
     implementation 'io.jmix.reports:jmix-reports-starter'
     implementation 'io.jmix.reports:jmix-reports-flowui-starter'
     implementation 'io.jmix.translations:jmix-translations-ru'
+    implementation 'io.jmix.tabbedmode:jmix-tabbedmode-flowui-starter'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'com.vaadin:vaadin-dev'
@@ -53,7 +54,7 @@ dependencies {
     testImplementation('org.springframework.boot:spring-boot-starter-test') {
         exclude group: 'org.junit.vintage', module: 'junit-vintage-engine'
     }
-    testImplementation 'io.jmix.flowui:jmix-flowui-test-assist'
+    testImplementation 'io.jmix.tabbedmode:jmix-tabbedmode-test-assist'
 }
 
 configurations.implementation {

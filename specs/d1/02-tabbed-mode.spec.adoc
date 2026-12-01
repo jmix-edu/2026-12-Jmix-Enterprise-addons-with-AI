@@ -1,0 +1,79 @@
+= D1-02. Подключение Tabbed Application Mode
+:status: approved
+:date: 2026-11-27
+:author: Koda
+:day: d1
+
+== 1. Цель
+
+Подключить дополнение Tabbed Application Mode (Enterprise) и перевести на него
+главный экран: пункты меню открывают экраны вкладками внутри главного окна.
+Сущности, экраны, меню, роли и схема БД не меняются.
+
+== 2. Контекст
+
+`MainView` (`wr_MainView`) наследует `StandardMainView`, дескриптор на схеме
+`flowui/main-view` с `initialLayout`. Премиум-репозиторий и креды настроены,
+`io.jmix.tabbedmode:*:3.1.1` доступны. Дополнение отключает навигацию Vaadin,
+поэтому UI-тесты на `FlowuiTestAssistConfiguration` падают на дублировании бинов
+(`expected single matching bean but found 2`) — их надо перевести. Своих
+`beforeEnter`/`HasUrlParameter`/`initExistingEntity` в проекте нет.
+
+== 3. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `implementation 'io.jmix.tabbedmode:jmix-tabbedmode-flowui-starter'`,
+  `testImplementation 'io.jmix.tabbedmode:jmix-tabbedmode-test-assist'` вместо
+  `jmix-flowui-test-assist` (оба test-assist регистрируют свой
+  `ApplicationContextInitializer`, их бины конфликтуют); версии задаёт BOM Jmix.
+
+| `MainView.java` | изменить
+| Базовый класс -> `io.jmix.tabbedmode.app.main.StandardTabbedModeMainView`;
+  `@Route("")`, id `wr_MainView`, `@Install` userMenu не меняются.
+
+| `main-view.xml` | изменить
+| `xmlns="http://jmix.io/schema/tabmod/main-view"`; `appLayout`, `header`,
+  `userMenu`, `drawerLayout`, `nav/menu` не трогаем. Вместо `initialLayout` —
+  `<workArea id="workArea" classNames="jmix-work-area">` с
+  `<mainTabSheet id="mainTabSheet" classNames="jmix-main-tabsheet"
+  tabsDraggable="true" width="100%" height="100%">` (actions
+  `tabmod_closeThisTab/closeOtherTabs/closeAllTabs`) и вложенным `initialLayout`
+  (`jmix-initial-layout`) с заголовком и логотипом.
+
+| `application.properties` | не менять
+| `jmix.tabmod.*` по умолчанию (max-tab-count 20, breadcrumbs, default-view-closeable).
+
+| `StandSmokeTest`, `UserUiTest` | изменить
+| `@UiTest`, `UiTestUtils`, `TabbedModeTestAssistConfiguration` из
+  `io.jmix.tabbedmode.testassist`; `ViewNavigators.navigate()` ->
+  `viewBuilders.view(current, X.class).open()`. Проверки те же.
+
+| `MainViewTabsTest` | создать
+| `@UiTest` + `TabbedModeTestAssistConfiguration`: открыть `RepairListView` через
+  `ViewBuilders`, проверить, что `Views.getOpenedViews().getOpenedWorkAreaViews()`
+  содержит его, а `UiTestUtils.getCurrentView()` — он же.
+|===
+
+CSS-классы `jmix-initial-layout*`, `jmix-work-area`, `jmix-main-tabsheet` покрыты
+стандартными стилями Jmix; темы не правим.
+
+== 4. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка `xmlns`/`workArea`/`mainTabSheet` в дескрипторе.
+* Gate 2: `./gradlew clean test` — зелёные `StandSmokeTest`, `UserUiTest`,
+  `MainViewTabsTest`, `RepairDatesTest`, `RolesTest`.
+* Gate 3 (вручную): `admin/admin` -> меню -> список открывается вкладкой, главное
+  окно не перезагружается; второй пункт меню добавляет вкладку; переключение
+  вкладок сохраняет состояние; «Close this/all tabs» работают; после «Сохранить и
+  закрыть» вкладка карточки закрывается.
+
+== 5. Риски
+
+* Отключение навигации Vaadin ломает экраны с `beforeEnter` — таких нет; при
+  появлении в d2+ использовать `processBeforeEnterInternal()`.
+* Без премиум-подписки зависимость не резолвится (ошибка сборки, не рантайма).

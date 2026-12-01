@@ -5,14 +5,14 @@ import com.company.wagonrepair.entity.*;
 import io.jmix.core.DataManager;
 import io.jmix.core.Metadata;
 import io.jmix.core.security.SystemAuthenticator;
-import io.jmix.flowui.ViewNavigators;
 import io.jmix.flowui.kit.component.button.JmixButton;
-import io.jmix.flowui.testassist.FlowuiTestAssistConfiguration;
-import io.jmix.flowui.testassist.UiTest;
-import io.jmix.flowui.testassist.UiTestUtils;
 import io.jmix.flowui.view.StandardDetailView;
 import io.jmix.flowui.view.StandardListView;
 import io.jmix.flowui.view.View;
+import io.jmix.tabbedmode.ViewBuilders;
+import io.jmix.tabbedmode.testassist.TabbedModeTestAssistConfiguration;
+import io.jmix.tabbedmode.testassist.UiTest;
+import io.jmix.tabbedmode.testassist.UiTestUtils;
 import com.company.wagonrepair.view.contract.ContractListView;
 import com.company.wagonrepair.view.contractor.ContractorListView;
 import com.company.wagonrepair.view.depot.DepotListView;
@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * форма создания из списка открывается (дескрипторы разбираются при открытии).
  */
 @UiTest
-@SpringBootTest(classes = {WagonRepairApplication.class, FlowuiTestAssistConfiguration.class})
+@SpringBootTest(classes = {WagonRepairApplication.class, TabbedModeTestAssistConfiguration.class})
 @ActiveProfiles("test")
 public class StandSmokeTest {
 
@@ -46,7 +46,7 @@ public class StandSmokeTest {
     @Autowired
     SystemAuthenticator systemAuthenticator;
     @Autowired
-    ViewNavigators viewNavigators;
+    ViewBuilders viewBuilders;
     @Autowired
     Metadata metadata;
 
@@ -73,7 +73,7 @@ public class StandSmokeTest {
                 RailwayListView.class, StationListView.class, ContractorListView.class, DepotListView.class,
                 ContractListView.class, WagonListView.class, RepairClaimListView.class, RepairListView.class,
                 TechClaimListView.class, DocumentPacketListView.class)) {
-            viewNavigators.view(UiTestUtils.getCurrentView(), listView).navigate();
+            viewBuilders.view(UiTestUtils.getCurrentView(), listView).open();
             View<?> list = UiTestUtils.getCurrentView();
             assertThat(list).isInstanceOf(listView);
 
