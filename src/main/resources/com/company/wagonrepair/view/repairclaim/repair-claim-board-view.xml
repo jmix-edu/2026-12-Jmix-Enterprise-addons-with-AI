@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:kanban="http://jmix.io/schema/kanban/ui"
+      title="msg://RepairClaimBoardView.title">
+    <data>
+        <collection id="claimsDc"
+                    class="com.company.wagonrepair.entity.RepairClaim">
+            <fetchPlan extends="_base">
+                <property name="wagon" fetchPlan="_base"/>
+                <property name="detachmentStation" fetchPlan="_base"/>
+                <property name="depot" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="claimsDl">
+                <query>
+                    <![CDATA[select e from wr_RepairClaim e]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <kanban:kanban id="claimsKanban"
+                       dataContainer="claimsDc"
+                       autoSave="true"
+                       width="100%"
+                       height="100%"
+                       taskPriorityVisible="false">
+            <kanban:propertiesMapping id="id"
+                                      status="status"
+                                      text="number"/>
+            <kanban:columns columnsEnum="com.company.wagonrepair.entity.RepairClaimStatus"/>
+        </kanban:kanban>
+    </layout>
+</view>

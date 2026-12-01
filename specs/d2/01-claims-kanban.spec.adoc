@@ -1,0 +1,106 @@
+= D2-01. Доска заявок на ремонт
+:status: approved
+:date: 2026-12-01
+:author: Koda
+:day: d2
+
+== 1. Цель
+
+Экран «Доска заявок»: `RepairClaim` на канбан-доске, колонки — значения
+`RepairClaimStatus` (в порядке перечисления, подписи — существующие
+локализованные имена констант). На карточке — номер заявки. Перетаскивание
+карточки в другую колонку меняет статус и сохраняет его в БД. Пункт меню —
+рядом со списком заявок. Существующие экраны не меняются.
+
+== 2. Решение
+
+[cols="2,4",options="header"]
+|===
+| Вопрос | Решение
+
+| Сохранение | Атрибут `autoSave="true"` компонента: аддон поднимает `saveDelegate`,
+ который сохраняет `DataContext` представления; ошибки сохранения идут штатным
+ путём. Отдельный `@Install(saveDelegate)` + `DataManager.save()` отклонён как
+ дублирование.
+
+| Данные | `<collection>` c `fetchPlan extends="_base"` и ссылками `wagon`,
+ `detachmentStation`, `depot` (как в списке). **`readOnly` не ставить ни у
+ `<data>`, ни у `<loader>`**: иначе `DataContext` — no-op и перетаскивание
+ молча не сохранится (Studio ставит `readOnly="true"` по умолчанию).
+
+| Колонки | `<kanban:columns columnsEnum="com.company.wagonrepair.entity.RepairClaimStatus"/>`,
+ отдельные ключи заголовков не нужны.
+
+| Карточка | `<kanban:propertiesMapping id="id" status="status" text="number"/>`.
+|===
+
+Права не расширяем: у `depot-employee` на `RepairClaim` уже `MODIFY`, у
+`directorate`/`lawyer` — `VIEW`, поэтому компонент сам запрещает перетаскивание.
+Row-level политика «только своё депо» действует автоматически через загрузчик.
+
+== 3. Файлы
+
+[cols="3,1,4",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить | `implementation 'io.jmix.kanban:jmix-kanban-flowui-starter'` (версия из BOM).
+
+| `src/main/resources/com/company/wagonrepair/view/repairclaim/repair-claim-board-view.xml` | создать
+| `xmlns:kanban="http://jmix.io/schema/kanban/ui"`; `<collection id="claimsDc">` + `<loader id="claimsDl">` без `readOnly`; `<dataLoadCoordinator auto="true"/>`; `<kanban:kanban id="claimsKanban" dataContainer="claimsDc" autoSave="true" width="100%" height="100%" taskPriorityVisible="false">` с `propertiesMapping` и `columns` из §2.
+
+| `src/main/java/.../view/repairclaim/RepairClaimBoardView.java` | создать
+| `@Route(value = "repairClaims/board", layout = MainView.class)`, `@ViewController("wr_RepairClaim.board")`, `@ViewDescriptor("repair-claim-board-view.xml")`, `StandardView` без логики.
+
+| `src/main/resources/com/company/wagonrepair/menu.xml` | изменить | Пункт `wr_RepairClaim.board` сразу после `wr_RepairClaim.list` в меню `repair`.
+
+| `src/main/resources/com/company/wagonrepair/messages_ru.properties` | изменить
+| `com.company.wagonrepair.view.repairclaim/RepairClaimBoardView.title=Доска заявок`
+
+| `security/DepotEmployeeRole.java`, `DirectorateRole.java`, `LawyerRole.java` | изменить
+| Добавить `wr_RepairClaim.board` в `@ViewPolicy`/`@MenuPolicy` метода `screens()`.
+
+| `src/test/java/.../repairclaim/RepairClaimBoardTest.java` | создать | См. §4.
+|===
+
+== 4. Тесты
+
+`RepairClaimBoardTest` — UI-интеграционный по образцу `StandSmokeTest`
+(`@UiTest`, `@SpringBootTest(classes = {WagonRepairApplication.class, TabbedModeTestAssistConfiguration.class})`,
+`@ActiveProfiles("test")`):
+
+. Экран открывается через `ViewBuilders`, текущее представление —
+   `RepairClaimBoardView`, контейнер `claimsDc` не пуст.
+. Смена статуса сохраняется: запомнить статус первой заявки, поставить другой,
+   вызвать `dataContext.save()` (то, что делает `autoSave`), перечитать через
+   `DataManager` — статус новый, номер/вагон/депо на месте. В `@AfterEach`
+   вернуть исходный статус.
+
+Внешний вид карточки — в ручном чек-листе.
+
+== 5. Критерии приёмки и проверка
+
+Gate 1: инспекция каждого созданного/изменённого файла (для дескриптора —
+`msg://`, пути `number`/`status`, имя контейнера); при отсутствии инспекции —
+`compileJava` + механическая проверка XML.
+
+Gate 2: `./gradlew clean test` в основном режиме — зелёный, включая новый тест
+и существующие `StandSmokeTest`, `RolesTest`, `MainViewTabsTest`, `UserTest`,
+`RepairDatesTest`, `TechClaimDraftTest`.
+
+Gate 3 — ручной чек-лист:
+
+. `admin/admin` -> «Ремонты» -> «Доска заявок» рядом с «Заявки на ремонт»:
+   колонки «Новая / Принята / В работе / Выполнена / Отклонена», подписи русские.
+. На карточках виден номер заявки (`З-00001`).
+. Перетащить карточку «Новая» -> «В работе», перезагрузить страницу: карточка
+   в «В работе»; в списке у той же заявки статус «В работе».
+. `depot1/depot1` — на доске только заявки своего депо, перетаскивание работает.
+. `director/director` — доска открывается, карточки не перетаскиваются.
+
+== 6. Риски
+
+* `autoSave` сохраняет весь `DataContext`: сейчас в нём только заявки, при
+  добавлении других сущностей на экран это надо учитывать.
+* Забытый `readOnly` даёт молчаливый дефект «доска работает, но не сохраняет» —
+  закрыт тестом §4 п. 2.
