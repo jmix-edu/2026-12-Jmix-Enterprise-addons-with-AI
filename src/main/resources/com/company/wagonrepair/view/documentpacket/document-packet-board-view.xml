@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:kanban="http://jmix.io/schema/kanban/ui"
+      title="msg://DocumentPacketBoardView.title">
+    <data readOnly="true">
+        <collection id="packetsDc"
+                    class="com.company.wagonrepair.entity.DocumentPacket">
+            <fetchPlan extends="_base"/>
+            <loader id="packetsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_DocumentPacket e]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <kanban:kanban id="packetsKanban"
+                       dataContainer="packetsDc"
+                       dragAllowed="false"
+                       dropAllowed="false"
+                       width="100%"
+                       height="100%"
+                       taskPriorityVisible="false">
+            <kanban:propertiesMapping id="id"
+                                      status="status"
+                                      text="number"/>
+            <kanban:columns columnsEnum="com.company.wagonrepair.entity.PacketStatus"/>
+        </kanban:kanban>
+    </layout>
+</view>

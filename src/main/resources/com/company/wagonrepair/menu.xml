@@ -6,6 +6,7 @@
         <item view="wr_RepairClaim.board" title="msg://com.company.wagonrepair.view.repairclaim/RepairClaimBoardView.title"/>
         <item view="wr_Repair.list" title="msg://com.company.wagonrepair.view.repair/RepairListView.title"/>
         <item view="wr_DocumentPacket.list" title="msg://com.company.wagonrepair.view.documentpacket/DocumentPacketListView.title"/>
+        <item view="wr_DocumentPacket.board" title="msg://com.company.wagonrepair.view.documentpacket/DocumentPacketBoardView.title"/>
     </menu>
     <menu id="claims" title="msg://com.company.wagonrepair/menu.claims.title" opened="true">
         <item view="wr_TechClaim.list" title="msg://com.company.wagonrepair.view.techclaim/TechClaimListView.title"/>

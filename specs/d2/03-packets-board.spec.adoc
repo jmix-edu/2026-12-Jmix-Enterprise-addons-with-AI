@@ -1,0 +1,128 @@
+= D2-04. Доска пакетов документов
+:status: approved
+:date: 2026-12-01
+:author: Koda
+:day: d2
+:review: одобрено 2026-12-01 без правок
+
+== 1. Цель
+
+Экран «Доска пакетов»: `DocumentPacket` на канбан-доске, колонки — значения
+`PacketStatus` (в порядке перечисления: создан, отправлен, подписан, есть
+нарушения, отклонён; подписи — существующие локализованные имена констант).
+На карточке — номер пакета. Доска только для просмотра: карточки не
+перетаскиваются, ничего не сохраняется — статусы приходят из внешней системы
+(на стенде их раз в минуту двигает `PacketStatusSimulator`). Пункт меню — рядом
+со списком пакетов. Существующие экраны не меняются.
+
+== 2. Решение
+
+[cols="2,4",options="header"]
+|===
+| Вопрос | Решение
+
+| Просмотр | `<data readOnly="true">` + `<loader readOnly="true">`: представление
+ получает no-op `DataContext`, `save()` только пишет в лог. Плюс
+ `dragAllowed="false"` и `dropAllowed="false"` у `<kanban:kanban>` — карточки
+ не тащатся и визуально. Опора только на права не годится: они могут
+ расшириться, а запрет перетаскивания должен быть свойством экрана.
+
+| Данные | `<collection id="packetsDc">` с `fetchPlan extends="_base"`; ссылки
+ (`repair`) не тянуть — на доске только номер и статус. Строк ~200+, пагинация
+ и фильтр не нужны: доска показывает всё, что разрешено загрузчику.
+
+| Колонки | `<kanban:columns columnsEnum="com.company.wagonrepair.entity.PacketStatus"/>`;
+ `dataField` колонки — id константы, отдельные ключи заголовков не нужны.
+
+| Карточка | `<kanban:propertiesMapping id="id" status="status" text="number"/>`,
+ `taskPriorityVisible="false"` (приоритета у пакета нет).
+
+| Подключение | `build.gradle` не меняется: `jmix-kanban-flowui-starter` уже
+ подключён доской заявок, компонент и namespace — как в
+ `repair-claim-board-view.xml`.
+|===
+
+Доска загружает данные при открытии; автообновления нет — чтобы увидеть
+очередной сдвиг статусов от заглушки, экран переоткрывают. Права не расширяем:
+у `depot-employee`, `directorate` и `lawyer` на `DocumentPacket` уже `READ`,
+row-level политика «только своё депо» действует через загрузчик.
+
+== 3. Файлы
+
+[cols="3,1,4",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `src/main/resources/com/company/wagonrepair/view/documentpacket/document-packet-board-view.xml` | создать
+| `xmlns:kanban="http://jmix.io/schema/kanban/ui"`; `<data readOnly="true">` с
+ `<collection id="packetsDc">` и `<loader id="packetsDl" readOnly="true">`
+ (`select e from wr_DocumentPacket e`); `<dataLoadCoordinator auto="true"/>`;
+ `<kanban:kanban id="packetsKanban" dataContainer="packetsDc"
+ dragAllowed="false" dropAllowed="false" width="100%" height="100%"
+ taskPriorityVisible="false">` с `propertiesMapping` и `columns` из §2.
+
+| `src/main/java/.../view/documentpacket/DocumentPacketBoardView.java` | создать
+| `@Route(value = "documentPackets/board", layout = MainView.class)`,
+ `@ViewController("wr_DocumentPacket.board")`,
+ `@ViewDescriptor("document-packet-board-view.xml")`, `StandardView` без логики.
+
+| `src/main/resources/com/company/wagonrepair/menu.xml` | изменить
+| Пункт `wr_DocumentPacket.board` сразу после `wr_DocumentPacket.list` в меню `repair`.
+
+| `src/main/resources/com/company/wagonrepair/messages_ru.properties` | изменить
+| `com.company.wagonrepair.view.documentpacket/DocumentPacketBoardView.title=Доска пакетов`
+
+| `security/DepotEmployeeRole.java`, `DirectorateRole.java`, `LawyerRole.java` | изменить
+| Добавить `wr_DocumentPacket.board` в `@ViewPolicy` и `@MenuPolicy` метода `screens()`.
+
+| `src/test/java/.../documentpacket/DocumentPacketBoardTest.java` | создать | См. §4.
+|===
+
+== 4. Тесты
+
+`DocumentPacketBoardTest` — UI-интеграционный по образцу `RepairClaimBoardTest`
+(`@UiTest`, `@SpringBootTest(classes = {WagonRepairApplication.class, TabbedModeTestAssistConfiguration.class})`,
+`@ActiveProfiles("test")`):
+
+. Доска открывается: через `ViewBuilders` открыть экран, текущее представление —
+   `DocumentPacketBoardView`, компонент `packetsKanban` — `Kanban`, контейнер
+   `packetsDc` не пуст, `isDragAllowed()`/`isDropAllowed()` ложны, у пяти
+   колонок `dataField` совпадают с id констант `PacketStatus` в порядке
+   перечисления.
+. Данные не сохраняются: запомнить статус первого пакета, поставить другой,
+   вызвать `dataContext.save()`, прочитать статус из БД запросом
+   `select p.status from wr_DocumentPacket p where p.id = :id` — исходный.
+   `@AfterEach` не нужен: запись не происходит.
+
+== 5. Критерии приёмки и проверка
+
+Gate 1: инспекция каждого созданного/изменённого файла (для дескриптора —
+`msg://`, пути `number`/`status`, имена контейнера и компонента, наличие
+`readOnly`, `dragAllowed`/`dropAllowed`); при отсутствии инспекции —
+`compileJava` + механическая проверка XML.
+
+Gate 2: `./gradlew clean test` в основном режиме — зелёный, включая новый тест
+и существующие `StandSmokeTest`, `RolesTest`, `MainViewTabsTest`, `UserTest`,
+`UserUiTest`, `RepairDatesTest`, `RepairClaimBoardTest`, `RepairGroupingTest`,
+`TechClaimDraftTest`.
+
+Gate 3 — ручной чек-лист:
+
+. `admin/admin` -> «Ремонты» -> «Доска пакетов» рядом с «Пакеты документов»:
+   пять колонок «Создан / Отправлен / Подписан / С нарушениями / Отклонён»,
+   подписи русские, карточки распределены по колонкам.
+. На карточке виден номер пакета; карточка не перетаскивается мышью.
+. Подождать минуту (заглушка двигает статусы), переоткрыть доску: часть
+   карточек сместилась в следующую колонку, в списке у тех же пакетов тот же
+   статус.
+. `depot1/depot1` — на доске только пакеты ремонтов своего депо, доска открыта
+   из меню.
+. `director/director` — доска открывается, карточки не перетаскиваются.
+
+== 6. Риски
+
+* Нет автообновления: доска показывает снимок на момент открытия, «живого»
+  обновления статусов от заглушки не будет — это принято, экран обзорный.
+* Если убрать `dragAllowed="false"`/`dropAllowed="false"`, при расширении прав
+  на `MODIFY` карточки начнут двигаться, а `readOnly`-`DataContext` молча
+  ничего не сохранит — закрыто тестом §4 п. 1.
