@@ -1,16 +1,20 @@
 package com.company.wagonrepair.entity;
 
+import com.company.wagonrepair.entity.validation.ValidRepairDates;
 import io.jmix.core.DeletePolicy;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.entity.annotation.OnDeleteInverse;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
+import io.jmix.core.validation.group.UiCrossFieldChecks;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.groups.Default;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+@ValidRepairDates(groups = {Default.class, UiCrossFieldChecks.class})
 @JmixEntity
 @Entity(name = "wr_Repair")
 @Table(name = "WR_REPAIR", indexes = {

@@ -1,0 +1,235 @@
+= D1-01. Проверка дат ремонта
+:status: approved
+:date: 2026-11-27
+:author: Koda
+:day: d1
+:review: одобрено 2026-11-27 с правками: `endDate == startDate` допустимо (без изменений),
+ подсветка поля не нужна (без изменений), UI-тест карточки не пишем — карточка
+ проверяется вручную по чек-листу §10
+
+== 1. Контекст
+
+Сущность `com.company.wagonrepair.entity.Repair` (таблица `WR_REPAIR`) хранит
+`startDate` (`LocalDate`, обязательная) и `endDate` (`LocalDate`, необязательная).
+Сейчас никакой проверки соотношения дат нет: карточка `wr_Repair.detail`
+(`RepairDetailView` + `repair-detail-view.xml`) сохраняет ремонт с любой
+комбинацией дат, включая `endDate < startDate`.
+
+Ремонт сохраняется несколькими путями, и правило должно действовать во всех:
+
+* карточка ремонта (`StandardDetailView` -> `DataContext.save()` -> `DataManager.save()`);
+* любой код через `DataManager` / `EntityManager` (сервисы, демо-данные, тесты,
+  будущий REST API).
+
+Учебные данные (`DemoDataInitializer.newRepair()`) правило не нарушают:
+`endDate = startDate + duration(kind)`, где `duration >= 1`.
+
+== 2. Цель
+
+Дата окончания ремонта не может быть раньше даты начала. Нарушение блокирует
+сохранение и показывается пользователю понятным сообщением на русском языке.
+Равенство дат (`endDate == startDate`) допустимо — ремонт может быть выполнен
+в день начала.
+
+== 3. Функциональные требования
+
+[cols="1,6",options="header"]
+|===
+| ID | Требование
+
+| FR-1
+| Если `endDate != null` и `endDate < startDate`, сохранение ремонта отклоняется.
+
+| FR-2
+| Правило проверяется при сохранении сущности на уровне модели/персистентности, а не только в карточке: сохранение через `DataManager.save()`/`saveWithoutReload()` из любого кода тоже отклоняется.
+
+| FR-3
+| В карточке ремонта при нарушении правила карточка не закрывается и не сохраняет данные; пользователь видит сообщение «Дата окончания ремонта не может быть раньше даты начала».
+
+| FR-4
+| Сообщение локализовано (русский — единственная локаль приложения, `jmix.core.available-locales=ru`), текст берётся из бандла, а не из литерала в коде.
+
+| FR-5
+| `endDate == null` (ремонт не завершён) — корректное состояние, правило не срабатывает.
+
+| FR-6
+| `startDate == null` не приводит к ошибке этого правила: обязательность начала ремонта — отдельная проверка (`@NotNull` на `startDate`).
+|===
+
+== 4. Вне объёма
+
+* Изменение схемы БД и Liquibase-чейнджлогов: новых колонок и ограничений нет.
+* Проверки других дат (`RepairClaim.detachmentDate`, `Contract.validFrom/validTo`,
+  `TechClaim.stageDeadline`) — не трогаем.
+* Ограничения «`endDate` не в будущем», «`startDate` не раньше даты отцепки» — не вводим.
+* Подсветка конкретного поля красным и установка `min`/`max` у `datePicker`
+  (кросс-полевое правило не привязывается к одному компоненту).
+
+== 5. Решение
+
+=== 5.1. Выбор механизма
+
+[cols="2,2,3",options="header"]
+|===
+| Вариант | Плюсы | Решение
+
+| `ValidationEvent` в `RepairDetailView`
+| Просто, текст под контролем
+| Только UI-путь: `DataManager.save()` из сервиса или теста правило обходит, что нарушает FR-2. Отклонён.
+
+| `EntitySavingEvent`-слушатель с исключением
+| Покрывает все сохранения
+| Исключение из слушателя даёт нестандартный путь ошибки в UI и дублирует то, что Bean Validation уже делает при персистентности. Отклонён.
+
+| Class-level Bean Validation constraint на сущности
+| Один механизм на все пути: EclipseLink валидирует при `DataManager.save()` (группа `Default`), а `StandardDetailView` выполняет кросс-полевую проверку (группа `UiCrossFieldChecks`) до сохранения и показывает нарушения штатной нотификацией `ViewValidation.showValidationErrors()`
+| Принят.
+|===
+
+Механизм — документированный в Jmix способ кросс-полевой проверки
+(«Bean Validation → Custom Constraints»): класс-уровневая аннотация с валидатором,
+включённая в группы `jakarta.validation.groups.Default` и
+`io.jmix.core.validation.group.UiCrossFieldChecks`.
+
+=== 5.2. Артефакты
+
+[cols="3,1,4",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `src/main/java/com/company/wagonrepair/entity/validation/ValidRepairDates.java`
+| создать
+| Аннотация `@Target(ElementType.TYPE)`, `@Retention(RetentionPolicy.RUNTIME)`, `@Constraint(validatedBy = RepairDatesValidator.class)`. Атрибуты `message()` (default — ссылка на ключ бандла), `groups()`, `payload()`.
+
+| `src/main/java/com/company/wagonrepair/entity/validation/RepairDatesValidator.java`
+| создать
+| `implements ConstraintValidator<ValidRepairDates, Repair>`. `isValid` возвращает `true`, если `repair == null`, `startDate == null`, `endDate == null` или `!endDate.isBefore(startDate)`; иначе `false`. Читает только локальные поля сущности, ссылки не загружает.
+
+| `src/main/java/com/company/wagonrepair/entity/Repair.java`
+| изменить
+| На уровне класса: `@ValidRepairDates(groups = {Default.class, UiCrossFieldChecks.class})`. Поля, `@Table`, `@Id`, `@Version` — без изменений.
+
+| `src/main/resources/com/company/wagonrepair/messages_ru.properties`
+| изменить
+| Ключ с текстом сообщения (см. §6).
+
+| `src/test/java/com/company/wagonrepair/repair/RepairDatesTest.java`
+| создать
+| Интеграционный тест правила через `DataManager` (см. §8).
+|===
+
+Новых зависимостей, чейнджлогов Liquibase и правок ролей не требуется:
+сущность, экраны и права уже существуют, схема не меняется.
+
+=== 5.3. Поведение по путям сохранения
+
+[cols="2,4",options="header"]
+|===
+| Путь | Ожидаемое поведение
+
+| Карточка `wr_Repair.detail`, кнопка «Сохранить и закрыть»
+| `StandardDetailView` после проверки компонентов выполняет кросс-полевую проверку (`UiCrossFieldChecks`); нарушение попадает в `ValidationErrors` и показывается через `ViewValidation.showValidationErrors()` нотификацией с текстом из бандла. Карточка остаётся открытой, в БД ничего не пишется.
+
+| `DataManager.save()` / `saveWithoutReload()` / `EntityManager`
+| EclipseLink валидирует перед вставкой/обновлением (группа `Default`) и бросает исключение Bean Validation (`ConstraintViolationException`) с тем же локализованным текстом. В Flow UI такой вызов из действия пользователя показывает сообщение через штатный `ConstraintViolationExceptionHandler`.
+
+| Демо-данные, существующие записи
+| Правило не нарушают, инициализация при первом запуске не меняется.
+|===
+
+== 6. Сообщения
+
+Ключ в группе сущности, по образцу существующих ключей `com.company.wagonrepair.entity/...`:
+
+[source,properties]
+----
+com.company.wagonrepair.entity/Repair.dates.validation=Дата окончания ремонта не может быть раньше даты начала
+----
+
+Использование в аннотации: `message = "{msg://com.company.wagonrepair.entity/Repair.dates.validation}"`.
+
+Файл — единственный бандл приложения `messages_ru.properties` (локаль `ru`
+единственная), поэтому других локалей не добавляем.
+
+== 7. Граничные случаи
+
+[cols="2,4",options="header"]
+|===
+| Случай | Ожидание
+
+| `endDate` раньше `startDate` на 1 день
+| Нарушение, сохранение отклонено
+
+| `endDate == startDate`
+| Допустимо
+
+| `endDate` позже `startDate`
+| Допустимо
+
+| `endDate == null`
+| Допустимо (ремонт в работе)
+
+| `startDate == null`, `endDate` задана
+| Правило не срабатывает; обязательность `startDate` проверяется `@NotNull` (в карточке — `required` у поля)
+
+| Правка существующего ремонта с корректными датами
+| Сохранение проходит как раньше
+|===
+
+== 8. Тесты
+
+Обязательный: `RepairDatesTest` — интеграционный, `@SpringBootTest`,
+`@ExtendWith(AuthenticatedAsAdmin.class)`, `@ActiveProfiles("test")` (по образцу
+`UserTest`):
+
+. Создать `Repair` через `DataManager.create()`, заполнить обязательные поля
+  (`number` уникальный, `wagon`, `depot`, `repairKind`), `startDate = today`,
+  `endDate = today.minusDays(1)` -> `dataManager.save()` бросает исключение Bean
+  Validation; проверка AssertJ: исключение нужного типа (или оно присутствует
+  в цепочке причин) и в сообщении есть русский текст правила.
+. `endDate = startDate` -> сохраняется, запись читается обратно.
+. `endDate = null` -> сохраняется.
+. `endDate = startDate.plusDays(3)` -> сохраняется.
+. Созданные записи удалить в `@AfterEach` (как в `UserTest`), чтобы не засорять
+  учебную БД теста (`hsqldb:mem:wr_test`).
+
+Необязательный UI-тест карточки не пишем: по итогам ревью карточка проверяется
+вручную по чек-листу §10 (UI-тест с вводом дат и нажатием `saveAndCloseButton`
+признан избыточным для этого шага).
+
+== 9. План реализации (по одному артефакту за шаг)
+
+. Аннотация `ValidRepairDates` и валидатор `RepairDatesValidator` (компиляция).
+. Применение аннотации на `Repair` с группами `Default` + `UiCrossFieldChecks`
+   (компиляция; демо-данные и `StandSmokeTest` проходят).
+. Ключ сообщения в `messages_ru.properties` (сверка точного совпадения ключа
+   в аннотации и в бандле).
+. Интеграционный тест `RepairDatesTest`.
+
+== 10. Гейты и проверка
+
+Gate 1 (статический анализ): для каждого созданного или изменённого файла —
+отчёт Jmix-aware инспекции; при её отсутствии — `compileJava` плюс механическая
+проверка (дескрипторы в этой задаче не меняются).
+
+Gate 2: `./gradlew clean test` в основном режиме, не в фоне — зелёный, включая
+новый `RepairDatesTest` и существующие `StandSmokeTest`/`UserTest`.
+
+Gate 3 — ручной чек-лист (только рантайм-поведение):
+
+. `admin/admin` -> Ремонты -> открыть ремонт -> поставить «Окончание» раньше
+   «Начала» -> «Сохранить и закрыть»: карточка не закрывается, показано
+   «Дата окончания ремонта не может быть раньше даты начала», в списке значение
+   не изменилось.
+. «Окончание» = «Начало» -> сохранение проходит.
+. Очистить «Окончание» -> сохранение проходит.
+
+== 11. Риски
+
+* Кросс-полевая проверка в карточке выполняется только после успешной проверки
+  полей; при пустом обязательном поле пользователь сначала увидит ошибку поля.
+  Это ожидаемо.
+* Текст в исключении локализуется по текущей локали; в фоновом потоке без
+  пользователя берётся локаль по умолчанию (`ru`), текст остаётся русским.
+* Если позже появится REST API, правило продолжит действовать (группа `Default`)
+  без доработок.
