@@ -1,0 +1,109 @@
+= D2-05. Группировка списка претензий и выгрузка в Excel
+:status: approved
+:date: 2026-12-01
+:author: Koda
+:day: d2
+
+== 1. Цель
+
+На экране списка претензий (`wr_TechClaim.list`) таблица `dataGrid` заменяется на
+`groupDataGrid`: претензии сгруппированы по контрагенту, внутри — по этапу, внизу —
+итоговая строка с суммой по колонке «Сумма». Пользователь может сам поменять
+группировку. Список выгружается в Excel (дополнение Grid Export Actions). Колонки,
+кнопки и действия списка сохраняются. Сущности, схема БД, роли, меню и другие
+экраны не меняются.
+
+== 2. Решение
+
+[cols="2,1,4",options="header"]
+|===
+| Вопрос | Файл | Решение
+
+| Группировка и итог | `tech-claim-list-view.xml`
+| `<dataGrid>` -> `<gg:groupDataGrid id="techClaimsDataGrid"
+  dataContainer="techClaimsDc" aggregatable="true" aggregationPosition="BOTTOM"
+  columnReorderingAllowed="true" width="100%" minHeight="20em">` с
+  `xmlns:gg="http://jmix.io/schema/groupgrid/ui"` — по образцу
+  `repair-list-view.xml`. Id компонента сохраняем: от него зависят
+  `focusComponent`, три кнопки панели и `@LookupComponent`. Внутри — прежние
+  `<actions>`, `<gg:groupBy>` с `<gg:columnRef key="contractor"/>` и
+  `<gg:columnRef key="stage"/>`, `<gg:columns>` с `<gg:groupColumn
+  header="msg://TechClaimListView.group.header"/>` и семью прежними `gg:column`
+  в прежнем порядке, у `amount` — `<gg:aggregation type="SUM"/>`. Смена
+  группировки — штатный диалог с иконки `groupColumn`, `groupAllowed` не
+  ограничиваем. Блоки `<data>`, `genericFilter`, `lookupActions` не трогаем.
+
+| Пагинация | там же
+| Убрать `simplePagination` из `buttonsPanel` и `pagination` из
+  `urlQueryParameters` — как в D2-02: иерархический провайдер и итог должны видеть
+  всю выборку. Место в `endSlot` занимает кнопка экспорта.
+
+| Экспорт | `build.gradle`, там же
+| `implementation 'io.jmix.gridexport:jmix-gridexport-flowui-starter'` (версия из
+  BOM; собственных таблиц дополнение не создаёт, changelog подключать не нужно —
+  установка по документации сводится к зависимости). У таблицы `<action
+  id="excelExport" type="grdexp_excelExport"
+  text="msg://TechClaimListView.excelExport">` с
+  `<properties><property name="columnsToExport" value="VISIBLE_COLUMNS"/></properties>`
+  — набор колонок задаём явно, а не полагаемся на умолчание; в `endSlot` панели
+  кнопок — `<button id="excelExportBtn" action="techClaimsDataGrid.excelExport"/>`.
+  «Текущая страница» сохраняет группы, «все строки» и «выбранные» выгружаются
+  плоским списком — штатное поведение дополнения, не дефект.
+
+| Контроллер | `TechClaimListView.java`
+| Не менять: `GroupDataGrid` реализует `LookupComponent`, `StandardListView<TechClaim>`
+  остаётся.
+
+| Подписи | `messages_ru.properties`
+| `.../TechClaimListView.group.header=Группировка`,
+  `.../TechClaimListView.excelExport=Выгрузить в Excel`.
+
+| Тест | `TechClaimGroupingTest` | См. §3.
+|===
+
+Отвергнуто: синтетическое группирующее свойство вместо `contractor`/`stage` — лишний
+код, группировка по ссылке и enum работает (проверено в D2-02).
+
+== 3. Тест
+
+`TechClaimGroupingTest` (`@UiTest`, `@SpringBootTest(classes = {WagonRepairApplication.class,
+TabbedModeTestAssistConfiguration.class})`, `@ActiveProfiles("test")`) по образцу
+`RepairGroupingTest`: открыть `TechClaimListView`, взять `techClaimsDataGrid` — это
+`GroupDataGrid`, `isAggregatable()` истинно, `hasGroups()` истинно, корневые группы не
+пусты, у первой `getProperty().is("contractor")` и есть дочерние группы, у первой
+дочерней — `getProperty().is("stage")`. Плюс кнопка `excelExportBtn` существует и
+доступна (диалог выгрузки в тесте не открываем).
+
+== 4. Критерии приёмки
+
+* FR-1: список открывается, таблица — `GroupDataGrid`; строки сгруппированы по
+  контрагенту, внутри — по этапу; группы сворачиваются, группировку можно сменить.
+* FR-2: внизу итоговая строка с суммой по колонке «Сумма».
+* FR-3: колонки и их порядок прежние; «Создать», «Изменить», «Удалить» и контекстное
+  меню работают как раньше.
+* FR-4: `genericFilter` фильтрует список, итог считается по отфильтрованным строкам.
+* FR-5: «Выгрузить в Excel» выгружает список; «текущая страница» сохраняет группы,
+  «все строки» — плоский список.
+* FR-6: остальные экраны, роли и меню не изменились; существующие тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая сверка
+  дескриптора (`xmlns:gg`, `gg:groupDataGrid`, `groupBy` с двумя `columnRef`, семь
+  `gg:column`, `aggregation type="SUM"`, `grdexp_excelExport`, нет
+  `simplePagination`/`pagination`).
+* Gate 2: `./gradlew clean test` в основном режиме — зелёные `StandSmokeTest`,
+  `MainViewTabsTest`, `RolesTest`, `RepairDatesTest`, `RepairClaimBoardTest`,
+  `RepairGroupingTest`, `DocumentPacketBoardTest`, `TechClaimDraftTest`, `UserTest`,
+  `UserUiTest`, `TechClaimGroupingTest`.
+* Gate 3 (вручную, `admin/admin` -> «Претензии»): группы контрагентов с вложенными
+  этапами, итог совпадает с суммой по данным; свернуть/развернуть группу; сменить
+  группировку на «Этап»; фильтр по контрагенту не ломает группировку; файл Excel
+  открывается, колонки те же.
+
+== 6. Риски
+
+* `selectionMode="SINGLE"`: режим «выбранные строки» выгружает одну строку. MULTI
+  расширил бы выгрузку, но меняет поведение «Изменить» — вне рамок задачи.
+* Итог по `amount` игнорирует претензии без суммы (SUM пропускает null) — отдельной
+  обработки не требуется.
