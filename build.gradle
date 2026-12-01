@@ -45,6 +45,7 @@ dependencies {
     implementation 'io.jmix.reports:jmix-reports-flowui-starter'
     implementation 'io.jmix.translations:jmix-translations-ru'
     implementation 'io.jmix.tabbedmode:jmix-tabbedmode-flowui-starter'
+    implementation 'io.jmix.uirecovery:jmix-uirecovery-flowui-starter'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'com.vaadin:vaadin-dev'

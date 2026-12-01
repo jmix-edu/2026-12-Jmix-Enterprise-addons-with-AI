@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:uirec="http://jmix.io/schema/uirecovery/ui"
       title="msg://TechClaimDetailView.title"
       focusComponent="form">
     <data>
@@ -17,6 +18,7 @@
     </data>
     <facets>
         <dataLoadCoordinator auto="true"/>
+        <uirec:drafts id="draftsFacet"/>
     </facets>
     <actions>
         <action id="saveCloseAction" type="detail_saveClose"/>
@@ -50,7 +52,8 @@
             <textField id="amountField" property="amount"/>
             <select id="stageField" property="stage"/>
             <datePicker id="stageDeadlineField" property="stageDeadline"/>
-            <textArea id="descriptionField" property="description" colspan="2"/>
+            <textArea id="descriptionField" property="description" colspan="2"
+                      valueChangeMode="LAZY" valueChangeTimeout="1000"/>
         </formLayout>
         <h4 text="msg://com.company.wagonrepair.entity/TechClaim.files"/>
         <hbox id="filesButtonsPanel" wrap="true" width="100%">

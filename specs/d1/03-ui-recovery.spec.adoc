@@ -1,0 +1,63 @@
+= D1-03. Подключение UI Recovery и черновики карточки претензии
+:status: approved
+:date: 2026-11-30
+:author: Koda
+:day: d1
+
+== 1. Цель
+
+Подключить дополнение UI Recovery (Enterprise) и включить черновики только на
+карточке `wr_TechClaim.detail`: несохранённые правки переживают истечение сессии,
+закрытие браузера и перезапуск сервера и предлагаются к восстановлению при
+следующем открытии той же записи. Прочие экраны, сущности, меню, роли и таблицы
+приложения не меняются.
+
+== 2. Решение
+
+`TechClaimDetailView` - `StandardDetailView` с DataContext, поэтому подходит
+фасету `uirec:drafts` (в detail-вью черновик привязан к записи). Премиум-
+репозиторий настроен, BOM 3.1.1 содержит `io.jmix.uirecovery:*:3.1.1`. Дополнение
+владеет таблицей `UIREC_VIEW_DRAFT` в main-сторе; проект перечисляет модульные
+чейнджлоги явно, `<includeAll>` их не покрывает - нужен явный include.
+
+. `build.gradle` - `implementation 'io.jmix.uirecovery:jmix-uirecovery-flowui-starter'`
+  (версию задаёт BOM).
+. `liquibase/changelog.xml` - `<include file="/io/jmix/uirecovery/liquibase/changelog.xml"/>`
+  рядом с остальными модульными include, до `<includeAll>`.
+. `view/techclaim/tech-claim-detail-view.xml` - `xmlns:uirec="http://jmix.io/schema/uirecovery/ui"`;
+  в `<facets>` `<uirec:drafts id="draftsFacet"/>` (дефолты ASK, 5s); у
+  `descriptionField` - `valueChangeMode="LAZY" valueChangeTimeout="1000"`.
+. `test/.../techclaim/TechClaimDraftTest.java` - создать (§3).
+
+ASK, а не AUTO: у `TechClaim` есть `@Version`, а ASK-диалог («Восстановить /
+Игнорировать / Не сейчас») предупреждает о чужой правке. `valueChangeMode` у
+описания нужен: дополнение хранит только значения, дошедшие до сервера.
+Вне объёма: прочие экраны, `show-on-login`, меню `uirec_DraftListView`, свои
+`restoreDelegate`/`DraftRestoredEvent`, правки сущностей/чейнджлогов/ролей/темы.
+
+== 3. Тесты
+
+`TechClaimDraftTest` (новый, существующие не меняем), `@UiTest` +
+`TabbedModeTestAssistConfiguration` + `@ActiveProfiles("test")`: открыть карточку
+через `viewBuilders.detail(currentView, TechClaim.class, TechClaimDetailView.class)
+.editEntity(claim).open()`, проверить `view.getFacet("draftsFacet")` -
+`DraftsFacet`; изменить `descriptionField`, вызвать `saveDraftNow()`, проверить
+`ViewDraftService.find("wr_TechClaim.detail", <id>)` непуст (доказывает, что
+таблица дополнения создана - зелёный старт контекста этого не доказывает);
+`@AfterEach` - `ViewDraftService.delete`.
+
+== 4. Критерии приёмки и гейты
+
+Ручной чек-лист (`admin/admin`): правка «Описания» -> перезапуск -> повторное
+открытие той же претензии даёт диалог, «Восстановить» возвращает текст, в БД
+прежнее значение; «Игнорировать» удаляет черновик, «Не сейчас» откладывает;
+после «Сохранить и закрыть» диалога нет; другая претензия или `lawyer/lawyer`
+диалога не получают. Gate 1: `compileJava` + Jmix-инспекция изменённых файлов +
+сверка `xmlns:uirec`, `<uirec:drafts id="draftsFacet"/>`, пути include. Gate 2:
+`./gradlew clean test` в основном режиме - зелёные существующие тесты и
+`TechClaimDraftTest`, в логе старта нет ошибок отсутствия `UIREC_VIEW_DRAFT`.
+
+== 5. Риски
+
+Без premium-репозитория стартер не резолвится (ошибка сборки, не рантайма);
+восстановление заменяет состав коллекции `files`, если он менялся в черновике.
