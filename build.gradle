@@ -47,6 +47,7 @@ dependencies {
     implementation 'io.jmix.tabbedmode:jmix-tabbedmode-flowui-starter'
     implementation 'io.jmix.uirecovery:jmix-uirecovery-flowui-starter'
     implementation 'io.jmix.kanban:jmix-kanban-flowui-starter'
+    implementation 'io.jmix.groupgrid:jmix-groupgrid-flowui-starter'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'com.vaadin:vaadin-dev'

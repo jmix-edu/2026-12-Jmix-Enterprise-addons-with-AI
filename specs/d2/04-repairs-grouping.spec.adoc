@@ -1,0 +1,89 @@
+= D2-02. Группировка списка ремонтов (Grouping Data Grid)
+:status: approved
+:date: 2026-12-01
+:author: Koda
+:day: d2
+
+== 1. Цель
+
+На экране списка ремонтов (`wr_Repair.list`) таблица `dataGrid` заменяется на
+`groupDataGrid` из дополнения Grouping Data Grid: ремонты сгруппированы по депо,
+внутри — по виду ремонта, в итоговой строке таблицы — сумма стоимости.
+Колонки, кнопки и действия списка сохраняются. Сущности, схема БД, роли, меню
+и другие экраны не меняются.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `implementation 'io.jmix.groupgrid:jmix-groupgrid-flowui-starter'`; версию
+  задаёт BOM, premium-репозиторий и креды уже настроены.
+
+| `repair-list-view.xml` | изменить
+| `xmlns:gg="http://jmix.io/schema/groupgrid/ui"` (префикс объявления и
+  элементов один — `gg`). `<dataGrid>` ->
+  `<gg:groupDataGrid id="repairsDataGrid" dataContainer="repairsDc"
+  aggregatable="true" aggregationPosition="BOTTOM"
+  columnReorderingAllowed="true" width="100%" minHeight="20em">`.
+  Id компонента сохраняем: от него зависят `focusComponent`, кнопки
+  `repairsDataGrid.createAction/editAction/removeAction` и
+  `@LookupComponent` в контроллере. Внутри — прежние `<actions>`;
+  `<gg:groupBy>` с `<gg:columnRef key="depot"/>` и
+  `<gg:columnRef key="repairKind"/>`; `<gg:columns>` с
+  `<gg:groupColumn header="msg://RepairListView.group.header"/>` и восемью
+  прежними колонками, у `cost` — `<gg:aggregation type="SUM"/>`.
+  Блоки `<data>`, `genericFilter`, `simplePagination`, `urlQueryParameters`
+  и `lookupActions` не трогаем.
+
+| `RepairListView.java` | не менять
+| `GroupDataGrid` реализует `LookupComponent`, поэтому `@LookupComponent`
+  и базовый `StandardListView<Repair>` остаются как есть.
+
+| `messages_ru.properties` | изменить
+| `com.company.wagonrepair.view.repair/RepairListView.group.header=Группировка`.
+
+| `RepairGroupingTest` | создать
+| `@UiTest` + `TabbedModeTestAssistConfiguration`: открыть `RepairListView`,
+  взять компонент `repairsDataGrid`, проверить, что это `GroupDataGrid`,
+  `hasGroups()` истинно, корневые группы есть, первая корневая группа
+  построена по `depot` и у неё есть дочерние группы (`hasChildren`).
+|===
+
+Отвергнуто: синтетическое группирующее свойство вместо `depot` — лишний код,
+пока группировка по ссылке работает штатно.
+
+== 3. Критерии приёмки
+
+* FR-1: список ремонтов открывается, таблица — `GroupDataGrid`.
+* FR-2: строки сгруппированы по депо, внутри депо — по виду ремонта; группы
+  сворачиваются/разворачиваются.
+* FR-3: внизу таблицы итоговая строка со суммой по колонке «Стоимость».
+* FR-4: состав колонок и порядок прежние; «Создать», «Изменить», «Удалить»
+  и контекстное меню работают как раньше.
+* FR-5: `genericFilter` и пагинация продолжают фильтровать/листать список.
+* FR-6: остальные экраны, роли и меню не изменились.
+
+== 4. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка дескриптора (`xmlns:gg`, `gg:groupDataGrid`, `groupBy`,
+  `aggregation type="SUM"`, все восемь `gg:column`).
+* Gate 2: `./gradlew clean test` — зелёные `StandSmokeTest`, `MainViewTabsTest`,
+  `RolesTest`, `RepairDatesTest`, `TechClaimDraftTest`, `UserTest`,
+  `UserUiTest`, `RepairGroupingTest`.
+* Gate 3 (вручную, `admin/admin` -> Ремонты): две группы депо с вложенными
+  видами ремонта, итог по стоимости внизу и совпадает с суммой по данным;
+  свернуть/развернуть группу; «Создать/Изменить/Удалить» открывают карточку;
+  фильтр по депо и переход по страницам не ломают группировку.
+
+== 5. Риски
+
+* Группировка по ссылочному свойству (`depot`) и enum (`repairKind`): если
+  ссылка не группируется, вводим синтетическое свойство через
+  `BaseGroupPropertyDescriptor` с `withSortProperties`.
+* `simplePagination` с иерархическим провайдером: если страница ограничивает
+  выборку и итог считается только по ней — убираем пагинацию с экрана
+  (решение по результату Gate 3).
