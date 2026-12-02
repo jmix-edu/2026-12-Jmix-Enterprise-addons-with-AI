@@ -1,0 +1,132 @@
+= D3-02. Экран «Вагоны, ожидающие ремонта»
+:status: approved
+:date: 2026-12-02
+:author: Koda
+:day: d3
+
+== 1. Цель
+
+Новый экран `wr_RepairClaim.waitingMap`: заявки на ремонт в статусах «Новая» и
+«Принята». Слева — фильтр и таблица (номер, вагон, станция отцепки, дата
+отцепки, депо, статус), справа — карта, где каждая заявка это маркер на станции
+отцепки. Таблица и карта показывают один и тот же набор: фильтр меняет и
+маркеры. Щелчок по маркеру выделяет строку, выбор строки центрирует карту на её
+станции, двойной щелчок по строке открывает карточку заявки. Подложка — как на
+карте депо (`wr.map.tile-url`, по умолчанию OpenStreetMap). Пункт меню — в
+«Ремонте» рядом с заявками. Существующие экраны, схема БД и права по сущностям
+не меняются.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `entity/Station.java` | изменить
+| Вычисляемое свойство без колонки — копия `Depot.getLocation()`: `@JmixProperty
+  @DependsOnProperties({"latitude", "longitude"})` `getLocation()` ->
+  `GeometryUtils.createPoint(longitude, latitude)` (долгота первой), при пустых
+  координатах `null`. Миграция не нужна: колонок не добавляется.
+
+| `view/repairclaim/repair-claim-waiting-map-view.xml` | создать
+| `xmlns:maps`. `claimsDc` по `wr_RepairClaim`; план: `_base` + `wagon`,
+  `depot` (`_base`) + `detachmentStation` (`_base`, внутри `<property
+  name="location"/>`) — станция отцепки с координатами. `claimsDl`
+  (`readOnly`): `select e from wr_RepairClaim e where e.status in ('NEW',
+  'ACCEPTED') order by e.detachmentDate desc`; условие фильтра дописывается
+  через `and` к тексту запроса. `dataLoadCoordinator auto="true"`.
+  Раскладка: `split` (горизонтальный, `splitterPosition="50"`, `height="100%"`),
+  левая часть — `vbox` с `genericFilter dataLoader="claimsDl"` (`properties
+  include=".*"`) и `dataGrid` на `claimsDc` с шестью колонками из §1;
+  правая — `geoMap` с `mapView` (`centerX="37.6"` `centerY="56.5"`
+  `zoom="6"` — как на карте депо), слоями `maps:tile`+`maps:osmSource` и
+  `maps:vector`+`maps:dataVectorSource dataContainer="claimsDc"
+  property="detachmentStation.location"`.
+
+| `view/repairclaim/RepairClaimWaitingMapView.java` | создать
+| `@Route("repairClaims/waiting-map")`, id `wr_RepairClaim.waitingMap`,
+  `StandardView`. `@Value("${wr.map.tile-url:}")`: при непустом значении —
+  `tileLayer.setSource(new XyzSource().withUrl(url.trim()))`. `@Subscribe
+  InitEvent`: `source.addGeoObjectClickListener(e -> selectClaimInTable(
+  e.getItem()))`. `@Subscribe("claimsDataGrid")` на `SelectionEvent<Grid
+  <RepairClaim>, RepairClaim>` -> при наличии станции и координат
+  `geoMap.setCenter(new Coordinate(longitude, latitude))` и
+  `geoMap.setZoom(9)`. `@Subscribe
+  ("claimsDataGrid")` на `ItemDoubleClickEvent<RepairClaim>` ->
+  `viewBuilders.detail(this, RepairClaim.class).editEntity(item).open()`.
+  Пакетный метод `selectClaimInTable(claim)` -> `claimsDataGrid.select(claim)`
+  (отдельный метод — точка проверки в тесте).
+
+| `menu.xml` | изменить
+| В `repair` после `wr_RepairClaim.board` — пункт `wr_RepairClaim.waitingMap`.
+
+| `security/DepotEmployeeRole`, `DirectorateRole`, `LawyerRole` | изменить
+| `"wr_RepairClaim.waitingMap"` в `@MenuPolicy` и `@ViewPolicy` — доступ как у
+  списка заявок; `depot-own-data` ограничивает выборку сама.
+
+| `messages_ru.properties` | изменить
+| `...view.repairclaim/RepairClaimWaitingMapView.title=Вагоны, ожидающие
+  ремонта`. `wr.map.tile-url` уже есть в `application.properties` — не трогаем.
+
+| `RepairClaimWaitingMapTest` | создать
+| См. §3.
+|===
+
+Связь таблицы и карты — один `claimsDc` на оба компонента: `dataVectorSource`
+перестраивает элементы по `CollectionChangeEvent` контейнера, поэтому фильтр
+меняет и маркеры без ручной синхронизации. Центрирование — `setCenter` плюс
+`setZoom(9)`, чтобы станция была видна крупно (в тесте проверяется центр через
+`getCenter`), а не `zoomToGeometry`/`fit`. Отвергнуто: отдельный
+контейнер/`VectorSource` для маркеров — рассинхронизация с фильтром; DTO
+маркера — лишний слой.
+
+== 3. Тест
+
+`RepairClaimWaitingMapTest` (`@UiTest` + `TabbedModeTestAssistConfiguration`,
+профиль `test`): в `claimsDc` только `NEW`/`ACCEPTED` и их число равно
+`count(c)` из БД по тем же статусам; элементы `detachmentStationSource` — ровно
+заявки с координатами станции, все входят в `claimsDc`; `Station.getLocation()`
+даёт `x == longitude`, `y == latitude`, без координат — `null`; после
+`selectClaimInTable(claim)` выделена эта строка; после выбора строки в
+`dataGrid` центр карты равен координатам станции; в меню/вью-политиках экран
+есть у трёх ролей (`RolesTest`/проверка политик не ломается).
+
+== 4. Критерии приёмки
+
+* FR-1: экран открывается из «Ремонт» -> «Вагоны, ожидающие ремонта»; в таблице
+  только заявки в статусах «Новая» и «Принята».
+* FR-2: маркер стоит на станции отцепки заявки; заявка без координат станции
+  видна в таблице, но маркера не имеет.
+* FR-3: фильтр над таблицей меняет и строки, и маркеры (один набор данных).
+* FR-4: щелчок по маркеру выделяет строку заявки; выбор строки центрирует карту
+  на её станции; двойной щелчок по строке открывает карточку заявки.
+* FR-5: подложка по умолчанию — OSM, при непустом `wr.map.tile-url` — по
+  шаблону, как на карте депо.
+* FR-6: экран и пункт меню доступны тем же ролям, что и список заявок;
+  ограничение «только своё депо» для `depot-employee` действует.
+* FR-7: прежние экраны, роли по сущностям и схема БД не изменились, все прежние
+  тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка дескриптора (`xmlns:maps`, `split` с двумя частями, `genericFilter
+  dataLoader`, `dataVectorSource property="detachmentStation.location"`,
+  вложенный `location` в плане) и путей `@ViewComponent`.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и
+  `RepairClaimWaitingMapTest`.
+* Gate 3 (вручную, `admin/admin` и `depot1/depot1`): фильтр сужает и таблицу, и
+  маркеры; щелчок по маркеру выделяет строку; выбор строки центрирует карту;
+  двойной щелчок открывает карточку; у `depot1` только заявки своего депо.
+
+== 6. Риски
+
+* Заявка без координат станции: `location == null`, `dataVectorSource` такой
+  элемент не рисует. Проверяется тестом (счётчик элементов источника) и вручную;
+  если источник на `null` падает — фильтруем заявки по `latitude/longitude` в
+  контроллере, не в запросе (иначе они пропадут из таблицы).
+* Несколько заявок на одной станции дают маркеры в одной точке: видна только
+  верхняя, остальные под ней. Кластеризацию в эту задачу не берём; вручную
+  проверяем, что маркеры не пропадают из источника (видны при отдалении/после
+  выбора строки).
+* Тайлы OSM требуют сети в браузере: без сети подложка пустая, маркеры видны.

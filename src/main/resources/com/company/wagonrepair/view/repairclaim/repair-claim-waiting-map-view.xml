@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://RepairClaimWaitingMapView.title">
+    <data>
+        <collection id="claimsDc"
+                    class="com.company.wagonrepair.entity.RepairClaim">
+            <fetchPlan extends="_base">
+                <property name="wagon" fetchPlan="_base"/>
+                <property name="depot" fetchPlan="_base"/>
+                <property name="detachmentStation" fetchPlan="_base">
+                    <property name="location"/>
+                </property>
+            </fetchPlan>
+            <loader id="claimsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_RepairClaim e
+                             where e.status in ('NEW', 'ACCEPTED')
+                             order by e.detachmentDate desc]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <split id="waitingSplit"
+               orientation="HORIZONTAL"
+               splitterPosition="50"
+               width="100%"
+               height="100%">
+            <vbox id="claimsPanel" width="100%" height="100%">
+                <genericFilter id="genericFilter"
+                               dataLoader="claimsDl">
+                    <properties include=".*"/>
+                </genericFilter>
+                <dataGrid id="claimsDataGrid"
+                          width="100%"
+                          height="100%"
+                          minHeight="20em"
+                          dataContainer="claimsDc">
+                    <columns resizable="true">
+                        <column property="number"/>
+                        <column property="wagon"/>
+                        <column property="detachmentStation"/>
+                        <column property="detachmentDate"/>
+                        <column property="depot"/>
+                        <column property="status"/>
+                    </columns>
+                </dataGrid>
+            </vbox>
+            <maps:geoMap id="map"
+                         width="100%"
+                         height="100%"
+                         minHeight="25em">
+                <maps:mapView centerX="37.6" centerY="56.5" zoom="6"/>
+                <maps:layers>
+                    <maps:tile id="tileLayer">
+                        <maps:osmSource/>
+                    </maps:tile>
+                    <maps:vector id="claimLayer">
+                        <maps:dataVectorSource id="claimSource"
+                                               dataContainer="claimsDc"
+                                               property="detachmentStation.location"/>
+                    </maps:vector>
+                </maps:layers>
+            </maps:geoMap>
+        </split>
+    </layout>
+</view>

@@ -3,10 +3,15 @@ package com.company.wagonrepair.entity;
 import io.jmix.core.DeletePolicy;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.entity.annotation.OnDeleteInverse;
+import io.jmix.core.metamodel.annotation.DependsOnProperties;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
+import io.jmix.core.metamodel.annotation.JmixProperty;
+import io.jmix.maps.utils.GeometryUtils;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import org.locationtech.jts.geom.Point;
+
 import java.util.UUID;
 
 @JmixEntity
@@ -101,5 +106,17 @@ public class Station {
 
     public void setLongitude(final Double longitude) {
         this.longitude = longitude;
+    }
+
+    /**
+     * Точка станции для карты: долгота — X, широта — Y. Без координат — null.
+     */
+    @JmixProperty
+    @DependsOnProperties({"latitude", "longitude"})
+    public Point getLocation() {
+        if (latitude == null || longitude == null) {
+            return null;
+        }
+        return GeometryUtils.createPoint(longitude, latitude);
     }
 }
