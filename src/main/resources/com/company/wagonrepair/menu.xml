@@ -14,6 +14,7 @@
     <menu id="dictionaries" title="msg://com.company.wagonrepair/menu.dictionaries.title" opened="true">
         <item view="wr_Wagon.list" title="msg://com.company.wagonrepair.view.wagon/WagonListView.title"/>
         <item view="wr_Depot.list" title="msg://com.company.wagonrepair.view.depot/DepotListView.title"/>
+        <item view="wr_Depot.map" title="msg://com.company.wagonrepair.view.depot/DepotMapView.title"/>
         <item view="wr_Contract.list" title="msg://com.company.wagonrepair.view.contract/ContractListView.title"/>
         <item view="wr_Contractor.list" title="msg://com.company.wagonrepair.view.contractor/ContractorListView.title"/>
         <item view="wr_Station.list" title="msg://com.company.wagonrepair.view.station/StationListView.title"/>

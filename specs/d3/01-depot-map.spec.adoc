@@ -1,0 +1,113 @@
+= D3-01. Экран «Карта депо»
+:status: approved
+:date: 2026-12-02
+:author: Koda
+:day: d3
+
+== 1. Цель
+
+Новый экран `wr_Depot.map`: все депо на карте, маркер — точка по координатам депо,
+его размер и цвет зависят от числа ремонтов (`Repair`) депо (до 25 — зелёный,
+25–31 — оранжевый, от 32 — красный), рядом подпись «<название депо>: <число>».
+Щелчок по маркеру открывает карточку депо. Подложка по умолчанию — OpenStreetMap,
+свой сервер задаётся свойством `wr.map.tile-url` (шаблон с `{z}/{x}/{y}`).
+Пункт меню — в «Справочниках» сразу после «Депо». Существующие экраны, схема БД
+и права по сущностям не меняются.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `io.jmix.maps:jmix-maps-starter` + `io.jmix.maps:jmix-maps-flowui-starter`
+  (версия из BOM, premium-репозиторий уже есть). Changelog не подключаем.
+
+| `entity/Depot.java` | изменить
+| Вычисляемое свойство без колонки: `@JmixProperty
+  @DependsOnProperties({"latitude", "longitude"})` `getLocation()` ->
+  `GeometryUtils.createPoint(longitude, latitude)` (долгота первой), при пустых
+  координатах `null`.
+
+| `service/DepotMapService.java` | создать
+| `countRepairsByDepot()` -> `Map<UUID, Integer>`: **один** запрос с группировкой
+  (`loadValues`, `group by r.depot.id`) в правах текущего пользователя.
+
+| `view/depot/DepotMarkerScale.java` | создать
+| Чистая шкала без Jmix: `of(count)` -> радиус и цвет по порогам 25 и 32.
+
+| `view/depot/depot-map-view.xml` | создать
+| `xmlns:maps`; `depotsDc` по `wr_Depot` (`order by e.name`); `geoMap` с
+  `mapView` (`centerX="37.6" centerY="56.5" zoom="6"` — все депо между
+  Санкт-Петербургом и Нижним Новгородом в кадре) и слоями: `maps:tile id="tileLayer"` +
+  `maps:osmSource`; `maps:vector id="depotLayer"` + `maps:dataVectorSource
+  id="depotSource" dataContainer="depotsDc" property="location"`.
+
+| `view/depot/DepotMapView.java` | создать
+| `@Route("depots/map")`, id `wr_Depot.map`, `StandardView`. `InitEvent`: при
+  непустом `wr.map.tile-url` — `tileLayer.setSource(new XyzSource().withUrl(url))`.
+  `BeforeShowEvent`: `setStyleProvider` — `CircleStyle` (радиус и `Fill` из шкалы,
+  белая обводка) + `TextStyle` «название: число»; нет записи в `counts` — 0.
+  `addGeoObjectClickListener` -> `viewBuilders.detail(this, Depot.class)
+  .editEntity(item).open()`.
+
+| `menu.xml` | изменить
+| В `dictionaries` после `wr_Depot.list` — пункт `wr_Depot.map`.
+
+| `security/DirectorateRole` | изменить
+| `"wr_Depot.map"` в `@MenuPolicy` и `@ViewPolicy`. Карта депо - экран
+  руководства: `DepotEmployeeRole`, `LawyerRole` не трогаем, `FullAccessRole`
+  (`"*"`) видит экран и так.
+
+| `messages_ru.properties`, `application.properties` | изменить
+| `...view.depot/DepotMapView.title=Карта депо`; свойство `wr.map.tile-url=`
+  (пусто = OSM, в комментарии шаблон URL).
+
+| `DepotMapTest` | создать
+| См. §3.
+|===
+
+Отвергнуто: DTO маркера и своя `keyValueCollection` — достаточно `counts` в
+контроллере; кластеризация — вне задачи.
+
+== 3. Тест
+
+`DepotMapTest` (`@UiTest` + `TabbedModeTestAssistConfiguration`, профиль `test`):
+экран открывается, `depotSource` содержит столько же элементов, сколько депо с
+координатами, стиль элемента не `null`; `countRepairsByDepot()` по двум депо
+совпадает с `count(r)`; `getLocation()` даёт `x == longitude`, `y == latitude`,
+у депо без координат — `null`; шкала на 24/25/31/32 даёт
+зелёный/оранжевый/оранжевый/красный.
+
+== 4. Критерии приёмки
+
+* FR-1: экран открывается из «Справочники» -> «Карта депо»; депо без координат
+  не рисуется.
+* FR-2: цвет и размер маркера по числу ремонтов (пороги 25/32), подпись
+  «<название депо>: <число>».
+* FR-3: число ремонтов считается одним группированным запросом.
+* FR-4: щелчок по маркеру открывает карточку этого депо.
+* FR-5: подложка по умолчанию — OSM; при непустом `wr.map.tile-url` — по шаблону.
+* FR-6: экран и пункт меню доступны только `DirectorateRole` и `admin`;
+  у `depot-employee` и `lawyer` пункта меню нет, экран не открывается.
+* FR-7: прежние экраны, роли и схема БД не изменились, все прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка дескриптора (`xmlns:maps`, `geoMap`, `mapView`, `tile`+`osmSource`,
+  `vector`+`dataVectorSource property="location"`) и путей `@ViewComponent`.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и `DepotMapTest`.
+* Gate 3 (вручную, `admin/admin`): все депо на карте, цвета и подписи совпадают
+  с числами из списка ремонтов, щелчок открывает карточку; с непустым
+  `wr.map.tile-url` подложка меняется.
+
+== 6. Риски
+
+* Карта депо - экран руководства: доступ только у `DirectorateRole` (+ `admin`
+  через `"*"`). `depot-employee` и `lawyer` экран не видят. Это снимает риск
+  «чужие депо с числом 0»: сотрудник депо не увидел бы карту с неверными
+  числами (ремонты в чужих депо есть, просто невидимы по правам), а обходить
+  права через `UnconstrainedDataManager` не нужно.
+* Тайлы OSM требуют сети в браузере: без сети подложка пустая, маркеры видны.

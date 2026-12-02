@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://DepotMapView.title">
+    <data>
+        <collection id="depotsDc"
+                    class="com.company.wagonrepair.entity.Depot">
+            <fetchPlan extends="_base">
+                <property name="location"/>
+            </fetchPlan>
+            <loader id="depotsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Depot e
+                             where e.latitude is not null and e.longitude is not null
+                             order by e.name]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <maps:geoMap id="map"
+                     width="100%"
+                     height="100%"
+                     minHeight="25em">
+            <maps:mapView centerX="37.6" centerY="56.5" zoom="6"/>
+            <maps:layers>
+                <maps:tile id="tileLayer">
+                    <maps:osmSource/>
+                </maps:tile>
+                <maps:vector id="depotLayer">
+                    <maps:dataVectorSource id="depotSource"
+                                           dataContainer="depotsDc"
+                                           property="location"/>
+                </maps:vector>
+            </maps:layers>
+        </maps:geoMap>
+    </layout>
+</view>

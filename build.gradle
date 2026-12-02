@@ -46,6 +46,8 @@ dependencies {
     implementation 'io.jmix.translations:jmix-translations-ru'
     implementation 'io.jmix.tabbedmode:jmix-tabbedmode-flowui-starter'
     implementation 'io.jmix.uirecovery:jmix-uirecovery-flowui-starter'
+    implementation 'io.jmix.maps:jmix-maps-starter'
+    implementation 'io.jmix.maps:jmix-maps-flowui-starter'
     implementation 'io.jmix.kanban:jmix-kanban-flowui-starter'
     implementation 'io.jmix.groupgrid:jmix-groupgrid-flowui-starter'
     implementation 'io.jmix.gridexport:jmix-gridexport-flowui-starter'
