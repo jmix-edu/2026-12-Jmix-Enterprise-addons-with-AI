@@ -1,0 +1,160 @@
+= D7-01. Напоминание дирекции о просроченном согласовании претензии
+:status: approved
+:date: 2026-12-04
+:author: Koda
+:day: d7
+
+== 1. Цель
+
+Если задача «Согласовать претензию» (`approveClaim`) висит дольше срока
+согласования, всем пользователям с ролью дирекции приходит in-app уведомление
+«Претензия <номер> ждёт согласования», а задача остаётся у дирекции: ветка
+напоминания не прерывает её. Срок — свойство `wr.claim.approval-timeout`
+(ISO 8601, по умолчанию `P3D`, на стенде `PT1M`). Уведомления читаются
+колокольчиком со счётчиком непрочитанных в шапке; доступ к чтению — у дирекции
+и юриста. Существующие задачи, исходы, ветки и этапы процесса не меняются;
+все прежние тесты остаются зелёными.
+
+== 2. Решение
+
+[cols="3,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `io.jmix.notifications:jmix-notifications-starter`,
+  `io.jmix.notifications:jmix-notifications-flowui-starter` без версий (их
+  задаёт BOM 3.1.1).
+
+| `.../wagonrepair/liquibase/changelog.xml` | изменить
+| `<include file="/io/jmix/notifications/liquibase/changelog.xml"/>` — таблицы
+  уведомлений; без него дополнение падает на старте.
+
+| `application.properties` | изменить
+| `wr.claim.approval-timeout=PT1M` с комментарием, что стенд — минута, боевое
+  значение `P3D` (дефолт бина, если свойство не задано).
+
+| `service/ClaimApprovalTimeoutProvider.java` | создать
+| `@Component("claimApprovalTimeoutProvider")`, конструктор
+  `@Value("${wr.claim.approval-timeout:P3D}") String timeout`; пустое/blank
+  значение -> `P3D`. Метод `String approvalTimeout()` возвращает строку как
+  есть (разбирает её движок).
+
+| `src/main/resources/processes/tech-claim.bpmn20.xml` | изменить
+| Только новые элементы §3 + их `BPMNShape`/`BPMNEdge` в DI-секции; остальные
+  задачи, условия, шлюзы и координаты не трогаем.
+
+| `view/main/main-view.xml` | изменить
+| `xmlns:ntf="http://jmix.io/schema/notifications/ui"`;
+  `<ntf:notificationsIndicator id="ntfIndicator" classNames="me-m"/>` в
+  `navigationBar` перед `userMenu` (внутри `header`).
+
+| `security/LawyerRole`, `security/DirectorateRole` | изменить
+| Дополнить `extends`:
+  `io.jmix.notificationsflowui.security.role.InAppNotificationReaderAccessRole`
+  рядом с `BpmProcessActorRole` — политики чтения уведомлений и диалога.
+
+| `TechClaimApprovalOverdueTest` | создать | §4.
+|===
+
+Меню не трогаем: уведомления читаются колокольчиком, а не пунктом меню.
+`admin` видит их по `system-full-access` (`*` в entity- и view-политиках).
+
+== 3. Ветка напоминания
+
+[cols="2,4",options="header"]
+|===
+| Элемент | Настройка
+
+| `approvalTimeout` (boundary)
+| `<boundaryEvent id="approvalTimeout" attachedToRef="approveClaim"
+  cancelActivity="false">` с `<timerEventDefinition><timeDuration>
+  ${claimApprovalTimeoutProvider.approvalTimeout()}</timeDuration>`: таймер
+  один раз от входа в задачу, задачу не отменяет.
+
+| `notifyApprovalOverdue`
+| `<serviceTask id="notifyApprovalOverdue" name="Уведомить дирекцию о просрочке
+  согласования" flowable:type="jmix-send-notification">`:
+  `<jmix:notification recipientType="expression"
+  recipientExpression="${techClaimUserProvider.directors()}" channels="in-app"
+  contentType="plain">`; `<jmix:subject>Претензия ${techClaim.number} ждёт
+  согласования</jmix:subject>`; тело — одна фраза о просрочке задачи со ссылкой
+  на номер `${techClaim.number}`. Получатели — существующий бин, он же даёт
+  кандидатов задачи.
+
+| `approvalOverdueEnd`, `flowApprovalTimeout`, `flowOverdueNotified`
+| `endEvent` для ветки напоминания и два перехода:
+  `approvalTimeout -> notifyApprovalOverdue -> approvalOverdueEnd`. Завершение
+  этой ветки процесс не завершает: `approveClaim` остаётся активной.
+
+| DI
+| `BPMNShape` для трёх новых элементов и `BPMNEdge` для двух переходов.
+  Ветка напоминания целиком над основной линией, чтобы её линии не пересекались
+  с `flowReturn` (тот идёт вниз от шлюза на `y=185..320`): boundary — на верхней
+  грани `approveClaim` (`x=512 y=102 36x36`), `notifyApprovalOverdue` —
+  `x=480 y=10 100x80`, `approvalOverdueEnd` — `x=660 y=32 36x36`. Переходы:
+  `flowApprovalTimeout` `(530,102) -> (530,90)`, `flowOverdueNotified`
+  `(580,50) -> (660,50)`.
+|===
+
+== 4. Тесты
+
+`TechClaimApprovalOverdueTest` — как `TechClaimProcessTest` (`@SpringBootTest`,
+`@ExtendWith(AuthenticatedAsAdmin.class)`, `@ActiveProfiles("test")`); своя
+претензия через `DataManager`, в `@AfterEach` — удаление экземпляров процесса и
+претензии по номеру.
+
+. Бин отдаёт значение свойства: `Duration.parse(provider.approvalTimeout())`
+  положительна и совпадает со `@Value`-значением в тесте.
+. BPMN из classpath: у `approvalTimeout` `attachedToRef="approveClaim"`,
+  `cancelActivity="false"`, `timeDuration` = `${...approvalTimeout()}`;
+  `notifyApprovalOverdue` — `flowable:type="jmix-send-notification"` с
+  `channels="in-app"`, `recipientExpression` = `${techClaimUserProvider.directors()}`,
+  тема содержит `${techClaim.number}`; DI содержит формы и рёбра для всех трёх
+  новых id (иначе схема в модельере не строится).
+. `submit` -> задача `approveClaim`; `managementService.createTimerJobQuery()`
+  по экземпляру находит ровно один timer job. После
+  `moveTimerToExecutableJob` + `executeJob`: `approveClaim` по-прежнему активна,
+  кандидат `director`, этап `APPROVAL`, экземпляр жив; в истории активность
+  `notifyApprovalOverdue` завершена — ветка выполнилась и не прервала задачу.
+. Доставку в in-app канал автотестом не проверяем: документация дополнения не
+  описывает API чтения уведомлений, а UI-путь проверяется вручную (§5).
+  `recipientExpression`, канал и тема сверяются в п. 2.
+
+В тесте `flowable.async-executor-activate=false`: фоновый executor иначе
+параллельно забирает тот же timer job, и HSQLDB падает с serialization failure.
+
+== 5. Критерии приёмки и гейты
+
+FR-1: пока `approveClaim` активна, через `wr.claim.approval-timeout` срабатывает
+таймер и дирекции уходит уведомление «Претензия <номер> ждёт согласования»;
+задача остаётся у дирекции, этап не меняется. FR-2: срок задаётся свойством,
+дефолт `P3D`; на стенде `PT1M`. FR-3: в шапке есть колокольчик со счётчиком
+непрочитанных; уведомления читают дирекция и юрист. FR-4: новые элементы видны
+на схеме процесса в модельере. FR-5: задачи, исходы, ветки и этапы процесса,
+прочие экраны и права не изменились; прежние тесты зелёные.
+
+Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+сверка BPMN (boundary привязан к `approveClaim` и не прерывает её; тип
+service task, `channels`, `recipientExpression`, выражения темы; DI покрывает
+все новые id), ключа свойства в `application.properties` и его чтения бином,
+`xmlns:ntf` и id индикатора. Gate 2: `./gradlew clean test` — зелёные
+`TechClaimApprovalOverdueTest` и все прежние. Gate 3 (вручную, стенд `PT1M`):
+`lawyer/lawyer` — запустить претензию и отправить на согласование;
+`director/director` — в «Моих задачах» «Согласовать претензию», подождать
+минуту: в шапке колокольчик со счётчиком, в списке — «Претензия <номер> ждёт
+согласования», задача всё ещё на месте и открывается экраном согласования;
+`lawyer/lawyer` — колокольчик доступен (своих уведомлений нет). Вернуть на
+доработку и снова отправить на согласование — напоминание приходит заново по
+новому сроку.
+
+== 6. Риски
+
+* Уведомление уходит тем, у кого роль дирекции назначена в момент срабатывания;
+  пустая роль — уведомлений нет, задача всё равно остаётся.
+* `timeDuration` — один раз от входа в задачу: повторных напоминаний по той же
+  задаче нет (в задаче требуется одно уведомление).
+* Невалидная ISO 8601 строка в свойстве роняет создание таймера при входе в
+  задачу; значение задаёт администратор.
+* Изменённый BPMN деплоится новой версией; экземпляры, запущенные до правки,
+  напоминаний не получат, пока не будут перезапущены.

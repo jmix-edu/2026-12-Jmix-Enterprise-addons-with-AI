@@ -54,6 +54,27 @@
             </extensionElements>
         </userTask>
 
+        <boundaryEvent id="approvalTimeout" name="Просрочено согласование"
+                       attachedToRef="approveClaim" cancelActivity="false">
+            <timerEventDefinition>
+                <timeDuration>${claimApprovalTimeoutProvider.approvalTimeout()}</timeDuration>
+            </timerEventDefinition>
+        </boundaryEvent>
+
+        <serviceTask id="notifyApprovalOverdue" name="Уведомить дирекцию о просрочке согласования"
+                     flowable:type="jmix-send-notification">
+            <extensionElements>
+                <jmix:notification recipientType="expression"
+                                   recipientExpression="${techClaimUserProvider.directors()}"
+                                   channels="in-app" contentType="plain">
+                    <jmix:subject>Претензия ${techClaim.number} ждёт согласования</jmix:subject>
+                    <jmix:body>Срок согласования претензии ${techClaim.number} истёк, задача всё ещё ждёт решения дирекции.</jmix:body>
+                </jmix:notification>
+            </extensionElements>
+        </serviceTask>
+
+        <endEvent id="approvalOverdueEnd" name="Напоминание отправлено"/>
+
         <exclusiveGateway id="approvalGateway"/>
 
         <serviceTask id="toPreparationStage" name="Этап: подготовка"
@@ -139,6 +160,9 @@
         <sequenceFlow id="flowToApproval" sourceRef="toApprovalStage" targetRef="approveClaim"/>
         <sequenceFlow id="flowApproval" sourceRef="approveClaim" targetRef="approvalGateway"/>
 
+        <sequenceFlow id="flowApprovalTimeout" sourceRef="approvalTimeout" targetRef="notifyApprovalOverdue"/>
+        <sequenceFlow id="flowOverdueNotified" sourceRef="notifyApprovalOverdue" targetRef="approvalOverdueEnd"/>
+
         <sequenceFlow id="flowReturn" sourceRef="approvalGateway" targetRef="toPreparationStage">
             <extensionElements>
                 <jmix:conditionDetails conditionSource="expression"/>
@@ -189,6 +213,15 @@
             <bpmndi:BPMNShape bpmnElement="approveClaim" id="BPMNShape_approveClaim">
                 <omgdc:Bounds x="480" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="approvalTimeout" id="BPMNShape_approvalTimeout">
+                <omgdc:Bounds x="512" y="102" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="notifyApprovalOverdue" id="BPMNShape_notifyApprovalOverdue">
+                <omgdc:Bounds x="480" y="10" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="approvalOverdueEnd" id="BPMNShape_approvalOverdueEnd">
+                <omgdc:Bounds x="660" y="32" width="36" height="36"/>
+            </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="approvalGateway" id="BPMNShape_approvalGateway">
                 <omgdc:Bounds x="630" y="135" width="50" height="50"/>
             </bpmndi:BPMNShape>
@@ -229,6 +262,14 @@
             <bpmndi:BPMNEdge bpmnElement="flowApproval" id="BPMNEdge_flowApproval">
                 <omgdi:waypoint x="580" y="160"/>
                 <omgdi:waypoint x="630" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowApprovalTimeout" id="BPMNEdge_flowApprovalTimeout">
+                <omgdi:waypoint x="530" y="102"/>
+                <omgdi:waypoint x="530" y="90"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowOverdueNotified" id="BPMNEdge_flowOverdueNotified">
+                <omgdi:waypoint x="580" y="50"/>
+                <omgdi:waypoint x="660" y="50"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowReturn" id="BPMNEdge_flowReturn">
                 <omgdi:waypoint x="655" y="185"/>

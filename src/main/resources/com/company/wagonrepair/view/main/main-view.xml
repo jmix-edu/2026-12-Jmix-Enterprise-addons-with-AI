@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <mainView xmlns="http://jmix.io/schema/tabmod/main-view"
+          xmlns:ntf="http://jmix.io/schema/notifications/ui"
           title="msg://MainView.title">
     <actions>
         <action id="logoutAction" text="msg:///actions.logout.text" type="logout"/>
@@ -11,6 +12,8 @@
                               classNames="jmix-main-view-drawer-toggle"
                               ariaLabel="msg://drawerToggle.ariaLabel"/>
                 <h1 id="viewTitle" classNames="jmix-main-view-title"/>
+
+                <ntf:notificationsIndicator id="ntfIndicator" classNames="me-m"/>
 
                 <userMenu id="userMenu"
                           themeNames="tertiary" classNames="jmix-main-view-user-menu">
