@@ -25,6 +25,17 @@
             </extensionElements>
         </userTask>
 
+        <serviceTask id="evaluateApprovalRoute" name="Определить маршрут согласования"
+                     flowable:type="dmn">
+            <extensionElements>
+                <flowable:field name="decisionTableReferenceKey">
+                    <flowable:string>claim-approval-route</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <exclusiveGateway id="approvalRouteGateway" default="flowRouteAuto"/>
+
         <serviceTask id="toApprovalStage" name="Этап: согласование"
                      flowable:type="jmix-modify-entity">
             <extensionElements>
@@ -156,7 +167,17 @@
         <endEvent id="end"/>
 
         <sequenceFlow id="flowStart" sourceRef="start" targetRef="prepareClaim"/>
-        <sequenceFlow id="flowPrepared" sourceRef="prepareClaim" targetRef="toApprovalStage"/>
+        <sequenceFlow id="flowPrepared" sourceRef="prepareClaim" targetRef="evaluateApprovalRoute"/>
+        <sequenceFlow id="flowRoute" sourceRef="evaluateApprovalRoute" targetRef="approvalRouteGateway"/>
+
+        <sequenceFlow id="flowRouteDirectorate" sourceRef="approvalRouteGateway" targetRef="toApprovalStage">
+            <extensionElements>
+                <jmix:conditionDetails conditionSource="expression"/>
+            </extensionElements>
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${approvalRoute == 'DIRECTORATE'}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowRouteAuto" sourceRef="approvalRouteGateway" targetRef="toSentStage"/>
+
         <sequenceFlow id="flowToApproval" sourceRef="toApprovalStage" targetRef="approveClaim"/>
         <sequenceFlow id="flowApproval" sourceRef="approveClaim" targetRef="approvalGateway"/>
 
@@ -207,41 +228,47 @@
             <bpmndi:BPMNShape bpmnElement="prepareClaim" id="BPMNShape_prepareClaim">
                 <omgdc:Bounds x="180" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
-            <bpmndi:BPMNShape bpmnElement="toApprovalStage" id="BPMNShape_toApprovalStage">
+            <bpmndi:BPMNShape bpmnElement="evaluateApprovalRoute" id="BPMNShape_evaluateApprovalRoute">
                 <omgdc:Bounds x="330" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="approvalRouteGateway" id="BPMNShape_approvalRouteGateway">
+                <omgdc:Bounds x="470" y="135" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toApprovalStage" id="BPMNShape_toApprovalStage">
+                <omgdc:Bounds x="560" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="approveClaim" id="BPMNShape_approveClaim">
-                <omgdc:Bounds x="480" y="120" width="100" height="80"/>
+                <omgdc:Bounds x="710" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="approvalTimeout" id="BPMNShape_approvalTimeout">
-                <omgdc:Bounds x="512" y="102" width="36" height="36"/>
+                <omgdc:Bounds x="742" y="102" width="36" height="36"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="notifyApprovalOverdue" id="BPMNShape_notifyApprovalOverdue">
-                <omgdc:Bounds x="480" y="10" width="100" height="80"/>
+                <omgdc:Bounds x="710" y="10" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="approvalOverdueEnd" id="BPMNShape_approvalOverdueEnd">
-                <omgdc:Bounds x="660" y="32" width="36" height="36"/>
+                <omgdc:Bounds x="890" y="32" width="36" height="36"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="approvalGateway" id="BPMNShape_approvalGateway">
-                <omgdc:Bounds x="630" y="135" width="50" height="50"/>
+                <omgdc:Bounds x="860" y="135" width="50" height="50"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="toSentStage" id="BPMNShape_toSentStage">
-                <omgdc:Bounds x="730" y="120" width="100" height="80"/>
+                <omgdc:Bounds x="960" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="recordAnswer" id="BPMNShape_recordAnswer">
-                <omgdc:Bounds x="880" y="120" width="100" height="80"/>
+                <omgdc:Bounds x="1110" y="120" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="answerGateway" id="BPMNShape_answerGateway">
-                <omgdc:Bounds x="1030" y="135" width="50" height="50"/>
+                <omgdc:Bounds x="1260" y="135" width="50" height="50"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="toSatisfiedStage" id="BPMNShape_toSatisfiedStage">
-                <omgdc:Bounds x="1130" y="20" width="100" height="80"/>
+                <omgdc:Bounds x="1360" y="20" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="toRejectedStage" id="BPMNShape_toRejectedStage">
-                <omgdc:Bounds x="1130" y="220" width="100" height="80"/>
+                <omgdc:Bounds x="1360" y="220" width="100" height="80"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="end" id="BPMNShape_end">
-                <omgdc:Bounds x="1290" y="142" width="36" height="36"/>
+                <omgdc:Bounds x="1520" y="142" width="36" height="36"/>
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape bpmnElement="toPreparationStage" id="BPMNShape_toPreparationStage">
                 <omgdc:Bounds x="180" y="280" width="100" height="80"/>
@@ -255,25 +282,39 @@
                 <omgdi:waypoint x="280" y="160"/>
                 <omgdi:waypoint x="330" y="160"/>
             </bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge bpmnElement="flowToApproval" id="BPMNEdge_flowToApproval">
+            <bpmndi:BPMNEdge bpmnElement="flowRoute" id="BPMNEdge_flowRoute">
                 <omgdi:waypoint x="430" y="160"/>
-                <omgdi:waypoint x="480" y="160"/>
+                <omgdi:waypoint x="470" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowRouteDirectorate" id="BPMNEdge_flowRouteDirectorate">
+                <omgdi:waypoint x="520" y="160"/>
+                <omgdi:waypoint x="560" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowRouteAuto" id="BPMNEdge_flowRouteAuto">
+                <omgdi:waypoint x="495" y="185"/>
+                <omgdi:waypoint x="495" y="380"/>
+                <omgdi:waypoint x="1010" y="380"/>
+                <omgdi:waypoint x="1010" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowToApproval" id="BPMNEdge_flowToApproval">
+                <omgdi:waypoint x="660" y="160"/>
+                <omgdi:waypoint x="710" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowApproval" id="BPMNEdge_flowApproval">
-                <omgdi:waypoint x="580" y="160"/>
-                <omgdi:waypoint x="630" y="160"/>
+                <omgdi:waypoint x="810" y="160"/>
+                <omgdi:waypoint x="860" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowApprovalTimeout" id="BPMNEdge_flowApprovalTimeout">
-                <omgdi:waypoint x="530" y="102"/>
-                <omgdi:waypoint x="530" y="90"/>
+                <omgdi:waypoint x="760" y="102"/>
+                <omgdi:waypoint x="760" y="90"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowOverdueNotified" id="BPMNEdge_flowOverdueNotified">
-                <omgdi:waypoint x="580" y="50"/>
-                <omgdi:waypoint x="660" y="50"/>
+                <omgdi:waypoint x="810" y="50"/>
+                <omgdi:waypoint x="890" y="50"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowReturn" id="BPMNEdge_flowReturn">
-                <omgdi:waypoint x="655" y="185"/>
-                <omgdi:waypoint x="655" y="320"/>
+                <omgdi:waypoint x="885" y="185"/>
+                <omgdi:waypoint x="885" y="320"/>
                 <omgdi:waypoint x="280" y="320"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowBackToPreparation" id="BPMNEdge_flowBackToPreparation">
@@ -281,38 +322,38 @@
                 <omgdi:waypoint x="230" y="200"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowApprove" id="BPMNEdge_flowApprove">
-                <omgdi:waypoint x="680" y="160"/>
-                <omgdi:waypoint x="730" y="160"/>
+                <omgdi:waypoint x="910" y="160"/>
+                <omgdi:waypoint x="960" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowToAnswer" id="BPMNEdge_flowToAnswer">
-                <omgdi:waypoint x="830" y="160"/>
-                <omgdi:waypoint x="880" y="160"/>
+                <omgdi:waypoint x="1060" y="160"/>
+                <omgdi:waypoint x="1110" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowAnswered" id="BPMNEdge_flowAnswered">
-                <omgdi:waypoint x="980" y="160"/>
-                <omgdi:waypoint x="1030" y="160"/>
+                <omgdi:waypoint x="1210" y="160"/>
+                <omgdi:waypoint x="1260" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowSatisfied" id="BPMNEdge_flowSatisfied">
-                <omgdi:waypoint x="1055" y="135"/>
-                <omgdi:waypoint x="1055" y="60"/>
-                <omgdi:waypoint x="1130" y="60"/>
+                <omgdi:waypoint x="1285" y="135"/>
+                <omgdi:waypoint x="1285" y="60"/>
+                <omgdi:waypoint x="1360" y="60"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowSatisfiedEnd" id="BPMNEdge_flowSatisfiedEnd">
-                <omgdi:waypoint x="1230" y="60"/>
-                <omgdi:waypoint x="1265" y="60"/>
-                <omgdi:waypoint x="1265" y="160"/>
-                <omgdi:waypoint x="1290" y="160"/>
+                <omgdi:waypoint x="1460" y="60"/>
+                <omgdi:waypoint x="1495" y="60"/>
+                <omgdi:waypoint x="1495" y="160"/>
+                <omgdi:waypoint x="1520" y="160"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowRejected" id="BPMNEdge_flowRejected">
-                <omgdi:waypoint x="1055" y="185"/>
-                <omgdi:waypoint x="1055" y="260"/>
-                <omgdi:waypoint x="1130" y="260"/>
+                <omgdi:waypoint x="1285" y="185"/>
+                <omgdi:waypoint x="1285" y="260"/>
+                <omgdi:waypoint x="1360" y="260"/>
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge bpmnElement="flowRejectedEnd" id="BPMNEdge_flowRejectedEnd">
-                <omgdi:waypoint x="1230" y="260"/>
-                <omgdi:waypoint x="1275" y="260"/>
-                <omgdi:waypoint x="1275" y="160"/>
-                <omgdi:waypoint x="1290" y="160"/>
+                <omgdi:waypoint x="1460" y="260"/>
+                <omgdi:waypoint x="1505" y="260"/>
+                <omgdi:waypoint x="1505" y="160"/>
+                <omgdi:waypoint x="1520" y="160"/>
             </bpmndi:BPMNEdge>
 
         </bpmndi:BPMNPlane>

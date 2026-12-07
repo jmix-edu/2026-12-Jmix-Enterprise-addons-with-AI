@@ -1,0 +1,130 @@
+= D7-02. Маршрут согласования претензии по сумме (DMN)
+:status: approved
+:date: 2026-12-04
+:author: Koda
+:day: d7
+
+== 1. Цель
+
+Мелкие претензии дирекция не согласует. Когда юрист отправляет претензию на
+согласование, маршрут решает таблица решений `claim-approval-route`: до 60 000 —
+претензия сразу получает этап «Направлена» и задачу «Зафиксировать ответ»
+юристу, от 60 000 — прежний маршрут: «Согласование» и задача дирекции. Порог
+меняется только в таблице, процесс при этом не правится. Задачи, исходы, возврат
+на доработку, срок согласования, экраны и права не меняются; все прежние тесты
+остаются зелёными.
+
+== 2. Решение
+
+[cols="3,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `src/main/resources/dmn/claim-approval-route.dmn` | создать
+| Таблица решений `claim-approval-route` (§3); разворачивается при старте сама.
+
+| `src/main/resources/processes/tech-claim.bpmn20.xml` | изменить
+| Задача Business Rule `evaluateApprovalRoute`, исключающий шлюз
+  `approvalRouteGateway`, новые переходы и их DI (§3). Остальные задачи, исходы,
+  условия и таймер не трогаем.
+
+| `TechClaimApprovalRouteTest` | создать | §4.
+|===
+
+Зависимости, changelog, бандл, меню и роли не меняются: DMN-движок приходит с
+`jmix-bpm`, таблица разворачивается стартом, экранов и прав задача не добавляет.
+
+== 3. Таблица и процесс
+
+[cols="2,4",options="header"]
+|===
+| Элемент | Настройка
+
+| `claim-approval-route.dmn`
+| Корень `<definitions xmlns="http://www.omg.org/spec/DMN/20151101"
+  namespace="http://www.flowable.org/dmn">`, внутри `<decision
+  id="claim-approval-route">` с `<decisionTable hitPolicy="FIRST">`. Вход —
+  `<input><inputExpression typeRef="number"><text>techClaim.amount</text>
+  </inputExpression></input>`, выход — `<output name="approvalRoute"
+  typeRef="string"/>`. Правила по порядку: `<60000` -> `"AUTO"`; `-` (любая
+  сумма) -> `"DIRECTORATE"`. Порог 60 000 есть только здесь.
+
+| `evaluateApprovalRoute` (новый)
+| `<serviceTask flowable:type="dmn" name="Определить маршрут согласования">` с
+  `<flowable:field name="decisionTableReferenceKey"><flowable:string>
+  claim-approval-route</flowable:string></flowable:field>`. Вход — существующая
+  переменная `techClaim`, результат — переменная `approvalRoute` (имя выхода).
+
+| `approvalRouteGateway` (новый)
+| `<exclusiveGateway id="approvalRouteGateway" default="flowRouteAuto"/>`.
+  `flowRouteDirectorate`: условие `${approvalRoute == 'DIRECTORATE'}` в CDATA ->
+  `toApprovalStage` (`APPROVAL`), дальше прежний `approveClaim`. `flowRouteAuto`
+  (ветка по умолчанию) -> `toSentStage` (`SENT`), дальше прежний `flowToAnswer` ->
+  `recordAnswer`. Условия, задачи и таймер прежних ветвей не меняются.
+
+| `flowPrepared`, `flowRoute`
+| `flowPrepared` меняет цель: `prepareClaim -> evaluateApprovalRoute`; новый
+  `flowRoute`: `evaluateApprovalRoute -> approvalRouteGateway`.
+
+| DI
+| Формы и рёбра трёх новых элементов (`evaluateApprovalRoute`,
+  `approvalRouteGateway`, `flowRoute`, `flowRouteDirectorate`, `flowRouteAuto`),
+  иначе схема в модельере не строится. Новые элементы встают между
+  `prepareClaim` и прежней линией; координаты элементов справа сдвигаются по x,
+  рёбра пересчитываются. `flowRouteAuto` идёт нижней полосой (y=380), ниже
+  `flowReturn`, в `toSentStage` снизу.
+|===
+
+== 4. Тесты
+
+`TechClaimApprovalRouteTest` — как `TechClaimProcessTest` (`@SpringBootTest` +
+`TabbedModeTestAssistConfiguration`, `@ExtendWith(AuthenticatedAsAdmin.class)`,
+`@ActiveProfiles("test")`); претензия через `DataManager` с заданной `amount`,
+в `@AfterEach` — удаление экземпляров процесса и претензии по номеру.
+
+. BPMN из classpath: `evaluateApprovalRoute` — `flowable:type="dmn"` с
+  `decisionTableReferenceKey=claim-approval-route`; `default` шлюза указывает на
+  ветку AUTO; условие ветки дирекции `${approvalRoute == 'DIRECTORATE'}`;
+  `flowPrepared` ведёт в `evaluateApprovalRoute`; DI покрывает новые id.
+. DMN из classpath: `hitPolicy="FIRST"`, вход `techClaim.amount`, выход
+  `approvalRoute`, правила `<60000` -> `"AUTO"`, `-` -> `"DIRECTORATE"`.
+. `amount = 59999.99`: `submit` -> этап `SENT`, активна `recordAnswer` (кандидат
+  `lawyer`), задачи `approveClaim` нет, `toApprovalStage` в истории отсутствует;
+  `satisfied` -> `SATISFIED`, экземпляр завершён.
+. `amount = 60000` и `120000`: `submit` -> `APPROVAL`, активна `approveClaim`
+  (кандидат `director`); `approve` -> `SENT` -> `recordAnswer`.
+. `amount = null` (как в `TechClaimProcessTest`): `submit` -> `APPROVAL`.
+
+`TechClaimProcessTest`, `TechClaimApprovalOverdueTest` и прочие тесты не меняются.
+
+== 5. Критерии приёмки и гейты
+
+FR-1: сумма меньше 60 000 — после «На согласование» этап «Направлена», у юриста
+«Зафиксировать ответ», задача дирекции не создаётся. FR-2: 60 000 и больше —
+прежний маршрут. FR-3: порог задаётся только таблицей, правка таблицы не требует
+правки процесса. FR-4: новые элементы видны на схеме в модельере. FR-5: задачи,
+исходы, возврат на доработку, срок, экраны, права и схема данных не изменились,
+прежние тесты зелёные.
+
+Gate 1: `processResources` + инспекция изменённых XML; механическая сверка: id
+таблицы = `decisionTableReferenceKey` = `<decision id>`, имя выхода = переменная в
+условии шлюза, `default` указывает на существующий переход, `==` в CDATA, DI
+покрывает новые id. Gate 2: `./gradlew clean test` — зелёные
+`TechClaimApprovalRouteTest` и все прежние. Gate 3 (вручную): `lawyer/lawyer` —
+претензия на 50 000: «Запустить претензию» -> «На согласование», этап
+«Направлена», сразу «Зафиксировать ответ», у `director` задачи нет; претензия на
+100 000 -> «Согласование», у `director` «Согласовать претензию»; схема процесса в
+BPM показывает «Определить маршрут согласования» и шлюз маршрута.
+
+== 6. Риски
+
+* Сумма необязательна. При `null` правило «любое» отправляет претензию на
+  согласование дирекции — как раньше; это же держит зелёными прежние тесты, где
+  `amount` не задаётся. Если движок на `null` падает, входное выражение
+  защищаем (`techClaim.amount != null ? techClaim.amount : 999999999`) — таблица
+  и порог не меняются.
+* Изменённый BPMN деплоится новой версией: запущенные ранее экземпляры идут по
+  старому маршруту до завершения.
+* Правка DMN в работающем приложении подействует после перезапуска.
+* Ветка AUTO минует «Согласование», поэтому в истории этапов его нет: отчёты
+  увидят «Подготовка» -> «Направлена».

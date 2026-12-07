@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/DMN/20151101"
+             namespace="http://www.flowable.org/dmn"
+             name="Claim approval route">
+
+    <decision id="claim-approval-route" name="Маршрут согласования претензии">
+        <decisionTable id="claimApprovalRouteTable" hitPolicy="FIRST">
+            <input id="input_amount" label="Сумма претензии">
+                <inputExpression id="inputExpression_amount" typeRef="number">
+                    <text>techClaim.amount</text>
+                </inputExpression>
+            </input>
+            <output id="output_approvalRoute" label="Маршрут" name="approvalRoute" typeRef="string"/>
+            <rule>
+                <inputEntry id="inputEntry_auto">
+                    <text><![CDATA[<60000]]></text>
+                </inputEntry>
+                <outputEntry id="outputEntry_auto">
+                    <text><![CDATA["AUTO"]]></text>
+                </outputEntry>
+            </rule>
+            <rule>
+                <inputEntry id="inputEntry_directorate">
+                    <text><![CDATA[-]]></text>
+                </inputEntry>
+                <outputEntry id="outputEntry_directorate">
+                    <text><![CDATA["DIRECTORATE"]]></text>
+                </outputEntry>
+            </rule>
+        </decisionTable>
+    </decision>
+
+</definitions>
