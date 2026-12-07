@@ -1,0 +1,215 @@
+= D5-01. Файлы претензии с версиями (WebDAV)
+:status: approved
+:date: 2026-12-07
+:author: Koda
+:day: d5
+
+== 1. Цель
+
+Файл претензии хранить как документ WebDAV: с карточки претензии файл
+открывается в настольном редакторе (LibreOffice) по протоколу WebDAV, правка
+сохраняется из редактора, каждое сохранение даёт новую версию, история версий
+видна в приложении. Юрист и дирекция правят файл, сотрудник депо только
+смотрит, администратор — без ограничений. Учебные данные файлов не создают,
+существующие файлы не переносим, остальные экраны и права не меняем.
+
+== 2. Решение
+
+В `TechClaimFile` вместо `FileRef document` — ссылка на документ WebDAV.
+Версионирование включено по умолчанию, `@WebdavSupport` не ставим.
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| Три зависимости: `io.jmix.webdav:jmix-webdav-starter` (модель и версии),
+  `io.jmix.webdav:jmix-webdav-rest-starter` (сам протокол: `/webdav/files`,
+  `/webdav/link` — без него редактор к приложению не подключится) и
+  `io.jmix.webdav:jmix-webdav-flowui-starter` (компоненты).
+
+| `liquibase/changelog.xml` | изменить
+| `<include file="/io/jmix/webdav/liquibase/changelog.xml"/>` рядом с прочими
+  модульными include, до `includeAll`.
+
+| `liquibase/changelog/030-claim-file-webdav.xml` | создать
+| `addColumn` `WR_TECH_CLAIM_FILE.WEBDAV_DOCUMENT_ID` (UUID, nullable) + unique
+  constraint + FK на `WEBDAV_WEBDAV_DOCUMENT(ID)` с `onDelete="SET NULL"`; затем
+  `dropColumn` `WR_TECH_CLAIM_FILE.DOCUMENT`. Nullable: переноса нет,
+  существующие строки с `FileRef` не должны ронять миграцию.
+
+| `entity/TechClaimFile.java` | изменить
+| Убрать `FileRef document` с аксессорами и импортом; добавить
+  `@JoinColumn(name = "WEBDAV_DOCUMENT_ID") @OneToOne(fetch = FetchType.LAZY)
+  private WebdavDocument webdavDocument;` с аксессорами.
+
+| `view/techclaimfile/tech-claim-file-detail-view.xml` | изменить
+| `xmlns:webdav="http://jmix.io/schema/webdav/ui"` в корне; `webdavDocument` в
+  плане выборки; вместо `fileStorageUploadField` —
+  `<webdav:webdavDocumentUpload id="webdavDocumentField"
+  property="webdavDocument"/>` (загрузка, открытие, скачивание, ссылка на
+  версии). Поле `name` и кнопки не меняем.
+
+| `view/techclaim/tech-claim-detail-view.xml` | изменить
+| В план выборки к `files` добавить `webdavDocument` (`fetchPlan="_base"`);
+  в `filesDataGrid` — `<column property="webdavDocument"/>`.
+
+| `view/techclaim/TechClaimDetailView.java` | изменить
+| Метод с `@Supply(subject = "renderer")` -> `ComponentRenderer`, внутри
+  `uiComponents.create(WebdavDocumentLink.class)`
+  (`io.jmix.webdavflowui.component.WebdavDocumentLink`) и
+  `setWebdavDocument(...)`; при `null` — пустой компонент. Привязку метода к
+  колонке сверяем при реализации.
+
+| `security/LawyerRole.java`, `security/DirectorateRole.java` | изменить
+| Роль `extends io.jmix.webdavflowui.role.WebdavMinimalRole` (код
+  `webdav-minimal`): права на сущности WebDAV (запись документа и версии) и
+  экраны версий `webdav_WebdavDocumentVersions.lookup` и
+  `webdav_WebdavShowDocumentVersions.detail`. Своих политик на WebDAV не пишем,
+  прочие политики роли не трогаем.
+
+| `security/DepotEmployeeRole.java` | изменить
+| Только чтение: `@EntityAttributePolicy(attributes = "*", action = VIEW)` +
+  `@EntityPolicy(actions = READ)` для `WebdavDocument` и
+  `io.jmix.webdav.entity.WebdavDocumentVersion`; в `@ViewPolicy` — id экранов
+  истории версий (`webdav_WebdavDocumentVersions.lookup`,
+  `webdav_WebdavShowDocumentVersions.detail`). `webdav-minimal` не подключаем:
+  он даёт ALL и разрешил бы сохранение.
+
+| `messages_ru.properties` | изменить
+| `...TechClaimFile.document=Файл` -> `...TechClaimFile.webdavDocument=Файл`.
+
+| `techclaim/TechClaimFileWebdavTest` | создать
+| См. §3.
+|===
+
+Отвергнуто: оставить `FileRef document` рядом с `webdavDocument` — два разных
+содержимого у одного файла и два источника правды.
+
+== 3. Тест
+
+`TechClaimFileWebdavTest` (`@UiTest` + `TabbedModeTestAssistConfiguration`,
+профиль `test`): в метамодели у `TechClaimFile` есть `webdavDocument` типа
+`WebdavDocument` и нет `document`; права через `AccessManager` +
+`CrudEntityContext` (в Jmix 3.1.1 `EntityOperationContext`/`EntityOp` нет —
+взято `CrudEntityContext` с `isCreatePermitted`/`isReadPermitted`/
+`isUpdatePermitted`) под `systemAuthenticator` — `depot1` читает документ и
+версии, но CREATE/UPDATE запрещены, `director`, `lawyer` и `admin` —
+READ/CREATE/UPDATE разрешены; под `lawyer` в карточке претензии у
+`filesDataGrid` есть колонка `webdavDocument` с `ComponentRenderer`, а в
+`TechClaimFileDetailView` есть `webdavDocumentField`; у `depot1` диалог файла
+открывается только на чтение, как и раньше.
+
+Открытие в LibreOffice и появление второй версии автотестом не покрываем — это
+протокол и настольный редактор, проверяется на Gate 3.
+
+== 4. Критерии приёмки
+
+* FR-1: в диалоге файла файл загружается как документ WebDAV; в карточке
+  претензии в таблице файлов есть ссылка, открывающая файл.
+* FR-2: правка в LibreOffice сохраняется из редактора и создаёт новую версию;
+  история версий доступна из приложения.
+* FR-3: `lawyer` и `director` сохраняют правку; `depot1` файл открывает, но
+  сохранить не может; `admin` — без ограничений.
+* FR-4: прочие экраны, меню и права на бизнес-сущности не изменились, схема БД
+  меняется только в `WR_TECH_CLAIM_FILE`; все прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка `xmlns:webdav`/`webdavDocumentField` в диалоге файла, колонки и плана
+  выборки с `webdavDocument` в карточке, позиции `include` до `includeAll`,
+  отсутствия `FileRef` в `TechClaimFile`.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты (в том числе
+  `TechClaimUiConstraintsTest`, `RolesTest`) и `TechClaimFileWebdavTest`.
+* Gate 3 (вручную, HTTPS настраивает ведущий): `lawyer` — загрузить файл,
+  открыть ссылку в LibreOffice, сохранить дважды: в приложении две версии и они
+  открываются; `depot1` — файл открывается, сохранение из редактора
+  отклоняется; `admin` — как `lawyer`.
+
+== 6. Риски
+
+* Пакет и имя роли дополнения и сущности версии подтверждены ведущим
+  (`io.jmix.webdavflowui.role.WebdavMinimalRole`,
+  `io.jmix.webdav.entity.WebdavDocumentVersion`); при расхождении на
+  компиляции сначала MCP `jmix-docs`, потом правка импорта.
+* `webdav-minimal` объявлена со `scope = UI`; на Gate 2 проверено, что права
+  через `extends` применились и к сущностям (тест `CrudEntityContext` зелёный),
+  отдельные политики на WebDAV в ролях не понадобились.
+* `webdav-minimal` даёт ALL, включая удаление документа; сценарий удаления в
+  задаче не описан, отдельной политикой не сужаем.
+* Если редактор при открытии делает LOCK, у `depot1` отказ может случиться уже
+  на открытии, а не на сохранении: требование «открывает, но не сохраняет»
+  проверяется на Gate 3, при отказе на открытии — уточняем у ведущего.
+* `WEBDAV_DOCUMENT_ID` nullable: строка файла без документа возможна, рендерер
+  её не показывает; существующие `FileRef`-файлы теряются вместе с колонкой
+  `DOCUMENT` — перенос по условию задачи не нужен.
+* Удаление файла претензии не удаляет документ WebDAV (FK `SET NULL`), документ
+  остаётся без ссылки; очистку не делаем — в задаче её нет.
+* Ссылка открывается в настольном редакторе только при настроенном адресе
+  приложения и HTTPS — это делает ведущий, в задачу не входит.
+
+== 7. Дефект Gate 3: WebDAV отдаёт файлы чужих претензий
+
+Симптом: файл претензии ПР-0005 (депо не входит в зону depot1 и depot2)
+читается по `/webdav/files/<имя>` под обоими сотрудниками — 200 и содержимое,
+хотя саму претензию они в приложении не видят. Запись под ними отклоняется.
+
+Причина: `DepotOwnDataRole` ограничивает бизнес-сущности, а `WebdavDocument` и
+`WebdavDocumentVersion` в ней не упомянуты. Протокол находит документ по пути и
+не знает о `TechClaimFile`. Проверено запуском: под depot1 запрос идёт как
+`select ... from WEBDAV_WEBDAV_DOCUMENT where FULL_PATH like '/...'` без
+дополнительных условий; политики на WebDAV-сущностях действительно нет.
+
+Решение: расширить `DepotOwnDataRole` теми же правилами «своё депо», выраженными
+через связь с файлом претензии:
+
+* `TechClaimFile` — условие `techClaim` (`originalRepair.depot` или
+  `repeatedRepair.depot`), как у самой претензии;
+* `WebdavDocument` — `exists (select f from wr_TechClaimFile f where
+  f.webdavDocument = {E} and <то же условие по f.techClaim>)`;
+* `WebdavDocumentVersion` — то же через `{E}.webdavDocument`.
+
+Документ, не привязанный к файлу претензии, сотруднику депо не виден. Роли
+`lawyer`, `directorate` и `admin` не меняются: `depot-own-data` им не назначена.
+
+Файлы: `security/DepotOwnDataRole.java` (три политики),
+`techclaim/TechClaimFileWebdavSecurityTest` (создать).
+
+Тест: `@SpringBootTest(webEnvironment = RANDOM_PORT)`, HTTP Basic, два файла —
+у претензии своего депо и чужого (документы создаются протоколом `PUT` под
+`lawyer`, затем привязываются к `TechClaimFile`). Проверяем: `depot1` и `depot2`
+читают только свой файл (чужой — 403/404), `PUT` под ними — 401; `lawyer`,
+`director`, `admin` читают оба. Тот же отбор проверяем через `DataManager` под
+`depot1` для `TechClaimFile`, `WebdavDocument` и `WebdavDocumentVersion`.
+
+Критерии приёмки (в дополнение к §4):
+
+* FR-5: сотрудник депо получает файл только по претензии, которую видит в
+  приложении; чужая претензия не даёт ни строки файла, ни документа, ни версии,
+  ни содержимого по WebDAV.
+* FR-6: для `lawyer`, `director` и `admin` поведение WebDAV не изменилось.
+
+== 8. Решение ведущего после Gate 3 (заменяет решение §7 для документов WebDAV)
+
+Агент упёрся в лимит запросов, не доведя §7. Проверка ведущего на 3.1.1:
+
+* политика по строкам на `WebdavDocument` попадает в запросы дополнения к версиям
+  (`select v from webdav_WebdavDocumentVersion v ... and (v.collection = true or ...)`),
+  протокол отвечает 500; без исключения для коллекций прячется корневая папка
+  и протокол отвечает 404 даже на свои файлы;
+* политика по строкам на `WebdavDocumentVersion` протокол не останавливает: чужой
+  файл по-прежнему отдаётся с 200.
+
+Итог: ограничением по строкам документы WebDAV не закрыть. Сотруднику депо прав на
+сущности и экраны WebDAV не даём вовсе (FR-3 меняется: депо видит строки файлов
+своих претензий, содержимое не открывает ни в приложении, ни по протоколу).
+Ограничение по строкам остаётся только на `TechClaimFile`. Ссылка
+`WebdavDocumentLink` и поле `webdavDocumentUpload` перечитывают документ правами
+пользователя и без права чтения падают с `NoResultException`: в таблице файлов
+таким пользователям показываем имя файла, в диалоге файла поле отвязываем и
+прячем (`TechClaimFileDetailView.onInit`).
+
+Gate 3 после правки: `lawyer` и `director` сохраняют по протоколу (201), новые
+версии видны; `depot1` и `depot2` получают 404 на любой файл; карточка претензии
+и диалог файла у `depot1` открываются без ошибок. Gate 2: 61 тест зелёный.

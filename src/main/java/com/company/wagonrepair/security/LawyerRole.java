@@ -12,12 +12,13 @@ import io.jmix.securityflowui.role.annotation.ViewPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyAction;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyEffect;
+import io.jmix.webdavflowui.role.WebdavMinimalRole;
 
 /**
  * Юрист: ведёт претензии и договоры, ремонты и заявки только смотрит.
  */
 @ResourceRole(name = "Юрист", code = LawyerRole.CODE)
-public interface LawyerRole {
+public interface LawyerRole extends WebdavMinimalRole {
 
     String CODE = "lawyer";
 
@@ -63,6 +64,7 @@ public interface LawyerRole {
             "wr_DocumentPacket.list", "wr_DocumentPacket.board", "wr_DocumentPacket.detail", "wr_TechClaim.list", "wr_TechClaim.detail",
             "wr_TechClaimFile.detail", "wr_Wagon.list", "wr_Wagon.detail", "wr_Depot.list", "wr_Depot.detail",
             "wr_Contract.list", "wr_Contract.detail", "wr_Contractor.list", "wr_Contractor.detail",
-            "wr_Station.list", "wr_Station.detail", "wr_Railway.list", "wr_Railway.detail"})
+            "wr_Station.list", "wr_Station.detail", "wr_Railway.list", "wr_Railway.detail",
+            "webdav_WebdavDocumentVersions.lookup", "webdav_WebdavShowDocumentVersions.detail"})
     void screens();
 }

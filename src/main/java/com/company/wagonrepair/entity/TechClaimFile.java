@@ -1,11 +1,11 @@
 package com.company.wagonrepair.entity;
 
 import io.jmix.core.DeletePolicy;
-import io.jmix.core.FileRef;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.entity.annotation.OnDeleteInverse;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
+import io.jmix.webdav.entity.WebdavDocument;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
@@ -14,6 +14,8 @@ import java.util.UUID;
 @Entity(name = "wr_TechClaimFile")
 @Table(name = "WR_TECH_CLAIM_FILE", indexes = {
         @Index(name = "IDX_WR_TECH_CLAIM_FILE_TECH_CLAIM", columnList = "TECH_CLAIM_ID")
+}, uniqueConstraints = {
+        @UniqueConstraint(name = "UK_WR_TECH_CLAIM_FILE_WEBDAV_DOCUMENT", columnNames = "WEBDAV_DOCUMENT_ID")
 })
 public class TechClaimFile {
 
@@ -37,9 +39,9 @@ public class TechClaimFile {
     @Column(name = "NAME", nullable = false)
     private String name;
 
-    @NotNull
-    @Column(name = "DOCUMENT", nullable = false, length = 1024)
-    private FileRef document;
+    @JoinColumn(name = "WEBDAV_DOCUMENT_ID")
+    @OneToOne(fetch = FetchType.LAZY)
+    private WebdavDocument webdavDocument;
 
     public UUID getId() {
         return id;
@@ -73,11 +75,11 @@ public class TechClaimFile {
         this.name = name;
     }
 
-    public FileRef getDocument() {
-        return document;
+    public WebdavDocument getWebdavDocument() {
+        return webdavDocument;
     }
 
-    public void setDocument(final FileRef document) {
-        this.document = document;
+    public void setWebdavDocument(final WebdavDocument webdavDocument) {
+        this.webdavDocument = webdavDocument;
     }
 }

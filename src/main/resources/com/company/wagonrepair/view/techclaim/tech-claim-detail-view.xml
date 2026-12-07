@@ -10,7 +10,9 @@
                 <property name="repeatedRepair" fetchPlan="_base"/>
                 <property name="originalRepair" fetchPlan="_base"/>
                 <property name="contractor" fetchPlan="_base"/>
-                <property name="files" fetchPlan="_base"/>
+                <property name="files" fetchPlan="_base">
+                    <property name="webdavDocument" fetchPlan="_base"/>
+                </property>
             </fetchPlan>
             <loader id="techClaimDl"/>
             <collection id="filesDc" property="files"/>
@@ -77,6 +79,7 @@
             </actions>
             <columns>
                 <column property="name"/>
+                <column property="webdavDocument"/>
             </columns>
         </dataGrid>
         <hbox id="detailActions">

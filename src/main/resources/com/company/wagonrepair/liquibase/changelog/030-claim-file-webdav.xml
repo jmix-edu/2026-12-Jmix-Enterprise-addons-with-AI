@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS">
+    <changeSet id="1" author="wagon-repair">
+        <addColumn tableName="WR_TECH_CLAIM_FILE">
+            <column name="WEBDAV_DOCUMENT_ID" type="UUID"/>
+        </addColumn>
+    </changeSet>
+    <changeSet id="2" author="wagon-repair">
+        <addUniqueConstraint tableName="WR_TECH_CLAIM_FILE"
+                             columnNames="WEBDAV_DOCUMENT_ID"
+                             constraintName="UK_WR_TECH_CLAIM_FILE_WEBDAV_DOCUMENT"/>
+
+        <addForeignKeyConstraint baseColumnNames="WEBDAV_DOCUMENT_ID" baseTableName="WR_TECH_CLAIM_FILE"
+                                 constraintName="FK_WR_TECH_CLAIM_FILE_ON_WEBDAV_DOCUMENT" onDelete="SET NULL"
+                                 referencedColumnNames="ID" referencedTableName="WEBDAV_WEBDAV_DOCUMENT"/>
+    </changeSet>
+    <changeSet id="3" author="wagon-repair">
+        <dropColumn tableName="WR_TECH_CLAIM_FILE" columnName="DOCUMENT"/>
+    </changeSet>
+</databaseChangeLog>

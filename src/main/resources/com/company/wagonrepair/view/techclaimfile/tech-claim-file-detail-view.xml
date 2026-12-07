@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:webdav="http://jmix.io/schema/webdav/ui"
       title="msg://TechClaimFileDetailView.title"
       focusComponent="form">
     <data>
         <instance id="techClaimFileDc"
                   class="com.company.wagonrepair.entity.TechClaimFile">
-            <fetchPlan extends="_base"/>
+            <fetchPlan extends="_base">
+                <property name="webdavDocument" fetchPlan="_base"/>
+            </fetchPlan>
             <loader id="techClaimFileDl"/>
         </instance>
     </data>
@@ -23,7 +26,7 @@
                 <responsiveStep minWidth="40em" columns="2"/>
             </responsiveSteps>
             <textField id="nameField" property="name"/>
-            <fileStorageUploadField id="documentField" property="document" clearButtonVisible="true" fileNameVisible="true"/>
+            <webdav:webdavDocumentUpload id="webdavDocumentField" property="webdavDocument"/>
         </formLayout>
         <hbox id="detailActions">
             <button id="saveAndCloseButton" action="saveCloseAction"/>
