@@ -7,6 +7,8 @@
                     class="com.company.wagonrepair.entity.Depot">
             <fetchPlan extends="_base">
                 <property name="location"/>
+                <property name="serviceZone"/>
+                <property name="servedStations" fetchPlan="_base"/>
             </fetchPlan>
             <loader id="depotsDl" readOnly="true">
                 <query>
@@ -30,6 +32,11 @@
                 <maps:tile id="tileLayer">
                     <maps:osmSource/>
                 </maps:tile>
+                <maps:vector id="serviceZoneLayer">
+                    <maps:dataVectorSource id="serviceZoneSource"
+                                           dataContainer="depotsDc"
+                                           property="serviceZone"/>
+                </maps:vector>
                 <maps:vector id="depotLayer">
                     <maps:dataVectorSource id="depotSource"
                                            dataContainer="depotsDc"

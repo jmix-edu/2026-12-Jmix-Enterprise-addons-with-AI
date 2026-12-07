@@ -45,6 +45,9 @@ public class DepotMapView extends StandardView {
     @ViewComponent("map.depotLayer.depotSource")
     private DataVectorSource<Depot> depotSource;
 
+    @ViewComponent("map.serviceZoneLayer.serviceZoneSource")
+    private DataVectorSource<Depot> serviceZoneSource;
+
     private Map<UUID, Integer> repairsByDepot = Map.of();
 
     @Subscribe
@@ -54,6 +57,12 @@ public class DepotMapView extends StandardView {
         }
 
         repairsByDepot = depotMapService.countRepairsByDepot();
+
+        serviceZoneSource.setStyleProvider(depot -> new Style()
+                .withFill(new Fill("rgba(30, 120, 220, 0.15)"))
+                .withStroke(new Stroke()
+                        .withWidth(2d)
+                        .withColor("rgba(30, 120, 220, 0.6)")));
 
         depotSource.setStyleProvider(this::styleFor);
         depotSource.addGeoObjectClickListener(clickEvent ->

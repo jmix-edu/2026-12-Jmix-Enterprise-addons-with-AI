@@ -10,8 +10,14 @@ import io.jmix.core.metamodel.annotation.JmixProperty;
 import io.jmix.maps.utils.GeometryUtils;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.MultiPoint;
 import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.geom.Polygon;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -148,5 +154,33 @@ public class Depot {
             return null;
         }
         return GeometryUtils.createPoint(longitude, latitude);
+    }
+
+    /**
+     * Зона обслуживания для карты: выпуклый многоугольник вокруг депо и его
+     * обслуживаемых станций с координатами. Без координат депо — null.
+     */
+    @JmixProperty
+    @DependsOnProperties({"latitude", "longitude", "servedStations"})
+    public Polygon getServiceZone() {
+        if (latitude == null || longitude == null) {
+            return null;
+        }
+        GeometryFactory factory = GeometryUtils.getGeometryFactory();
+
+        List<Point> points = new ArrayList<>();
+        points.add(factory.createPoint(new Coordinate(longitude, latitude)));
+        if (servedStations != null) {
+            for (Station station : servedStations) {
+                if (station.getLatitude() != null && station.getLongitude() != null) {
+                    points.add(factory.createPoint(
+                            new Coordinate(station.getLongitude(), station.getLatitude())));
+                }
+            }
+        }
+
+        MultiPoint multiPoint = factory.createMultiPoint(points.toArray(new Point[0]));
+        Geometry zone = multiPoint.convexHull().buffer(0.1);
+        return zone instanceof Polygon polygon ? polygon : null;
     }
 }
