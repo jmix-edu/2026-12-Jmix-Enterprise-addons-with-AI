@@ -55,6 +55,10 @@ dependencies {
     implementation 'io.jmix.webdav:jmix-webdav-starter'
     implementation 'io.jmix.webdav:jmix-webdav-rest-starter'
     implementation 'io.jmix.webdav:jmix-webdav-flowui-starter'
+    implementation 'io.jmix.aitools:jmix-aitools-starter'
+    implementation 'io.jmix.aitools:jmix-aitools-flowui-starter'
+    implementation 'io.jmix.aitools:jmix-aitools-flowui-data-starter'
+    implementation 'org.springframework.ai:spring-ai-starter-model-openai'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'com.vaadin:vaadin-dev'

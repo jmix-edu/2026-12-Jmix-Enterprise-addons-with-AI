@@ -13,6 +13,7 @@
     <include file="/io/jmix/reports/liquibase/changelog.xml"/>
     <include file="/io/jmix/uirecovery/liquibase/changelog.xml"/>
     <include file="/io/jmix/webdav/liquibase/changelog.xml"/>
+    <include file="/io/jmix/aitoolsflowuidata/liquibase/changelog.xml"/>
 
     <includeAll path="/com/company/wagonrepair/liquibase/changelog"/>
 

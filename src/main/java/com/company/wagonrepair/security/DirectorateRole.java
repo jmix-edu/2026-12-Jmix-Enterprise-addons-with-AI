@@ -12,13 +12,14 @@ import io.jmix.securityflowui.role.annotation.ViewPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyAction;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyEffect;
+import io.jmix.aitoolsflowui.security.role.AiToolsChatUserRole;
 import io.jmix.webdavflowui.role.WebdavMinimalRole;
 
 /**
  * Дирекция: видит всё, создаёт и правит претензии, заявки и ремонты только смотрит.
  */
 @ResourceRole(name = "Дирекция", code = DirectorateRole.CODE)
-public interface DirectorateRole extends WebdavMinimalRole {
+public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole {
 
     String CODE = "directorate";
 

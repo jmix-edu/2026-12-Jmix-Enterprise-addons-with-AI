@@ -1,0 +1,134 @@
+= D5-02. Ассистент по данным приложения (AI Tools)
+:status: approved
+:date: 2026-12-07
+:author: Koda
+:day: d5
+
+== 1. Цель
+
+В приложении появляется чат с ассистентом (дополнение AI Tools): дирекция и
+юрист спрашивают словами («сколько претензий на согласовании у контрагента …»,
+«какие ремонты в депо … дороже …»), ассистент отвечает по данным приложения с
+правами этого пользователя. Плюс свой инструмент ассистента: претензии, у
+которых срок этапа уже прошёл или истекает в ближайшие N дней (N задаёт
+пользователь, по умолчанию 7), с номером, контрагентом, этапом и сроком.
+Чат есть только у дирекции и юриста; у сотрудника депо ни пункта меню, ни
+доступа к экрану. Администратор — без ограничений. Остальные экраны, меню и
+права на бизнес-сущности не меняем.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `io.jmix.aitools:jmix-aitools-starter`, `…-flowui-starter`,
+  `…-flowui-data-starter`, `org.springframework.ai:spring-ai-starter-model-openai`
+  — без версий.
+
+| `liquibase/changelog.xml` | изменить
+| `<include file="/io/jmix/aitoolsflowuidata/liquibase/changelog.xml"/>` рядом с
+  прочими модульными include, до `includeAll`.
+
+| `application.properties` | изменить
+| `spring.ai.openai.base-url=https://openrouter.ai/api/v1`,
+  `spring.ai.openai.api-key=${OPENROUTER_API_KEY}` (ключ только из окружения),
+  `spring.ai.openai.chat.options.model=z-ai/glm-5.2`,
+  `spring.ai.openai.chat.options.reasoning-effort=low`,
+  `jmix.aitools.dataload.exclude-entities=wr_User` (персональные данные внешней
+  модели не отдаём).
+
+| `application-test.properties` | изменить
+| `spring.ai.openai.api-key=not-used-in-tests` — заглушка, не секрет: тесты
+  модель не вызывают, но автоконфигурация провайдера не должна падать.
+
+| `security/DirectorateRole.java`, `security/LawyerRole.java` | изменить
+| `extends WebdavMinimalRole, io.jmix.aitoolsflowui.security.role.AiToolsChatUserRole`
+  (код `aitools-chat-user`, scope UI): экраны `AiChatHubView` (`aitls/chats`),
+  `AiChatView`, пункт меню «ИИ > Чаты», свои диалоги. Своих политик на сущности
+  дополнения не пишем, прочие политики роли не трогаем.
+
+| `ai/TechClaimStageDeadlineTool.java` | создать
+| Spring-бин `implements JmixAiTool`, метод с `@Tool(name =
+  "findClaimsWithDueStage", description = "претензии к депо, у которых срок
+  этапа уже прошёл или истекает в ближайшие N дней")`, параметры
+  `@ToolParam Integer days` (объектный: модель может не передать, `null` и
+  `< 0` -> 7) и `ToolContext`. Данные — `DataManager` (права пользователя,
+  включая row-level), план `_base` + `contractor`, запрос:
+  `select c from wr_TechClaim c where c.stageDeadline is not null
+  and c.stage not in :terminal and c.stageDeadline <= :limit
+  order by c.stageDeadline`, `terminal` = `SATISFIED`, `REJECTED`,
+  `limit` = сегодня + N. Ход — `AiToolStatusPublisher.update/complete`.
+  Ответ модели — строки `ПР-0004 | ООО «ВагонСервис» | Согласование |
+  05.12.2026 | просрочен на 2 дн.` (или `осталось 3 дн.`, этап через
+  `Messages`), пусто — `Таких претензий нет.`, не больше 50 строк с припиской
+  об обрезке.
+
+| `ai/DataAssistantTest.java` | создать
+| См. §3.
+|===
+
+`DepotEmployeeRole` не меняется: её `@MenuPolicy` — явный список id без пункта
+«ИИ > Чаты», `AiToolsChatUserRole` ей не назначается. `FullAccessRole` (`*`)
+даёт администратору чат без правок. `menu.xml` не трогаем — пункт дополнения
+приходит через composite menu.
+
+Отвергнуто: свой экран чата — дополнение даёт готовый и пункт меню.
+
+== 3. Тест
+
+`DataAssistantTest` (`@SpringBootTest`, профиль `test`, без `@UiTest`): модель
+не вызывается, инструмент проверяется вызовом его метода с
+`new ToolContext(Map.of())`.
+
+* `AiToolRegistry.findByName("findClaimsWithDueStage")` не пуст.
+* Подготовка (`UnconstrainedDataManager`, номера `Т-001…`): на существующих
+  ремонтах претензии со сроками сегодня-3, +5, +10 и `SATISFIED` со сроком
+  сегодня-3; контрагент и этап заполнены.
+* Под `lawyer` и `director`: `days = null` — в ответе есть просроченная и +5,
+  нет +10 и нет `SATISFIED`; `days = 30` — есть +10; порядок по сроку;
+  `days = -1` как 7.
+* Под `depot1` претензия чужого депо в ответ не попадает.
+* Доступ к чату: id экрана найти в `ViewRegistry` по классу контроллера
+  `AiChatHubView` (не хардкодим) и проверить `UiShowViewContext` под
+  `systemAuthenticator`: `director`, `lawyer`, `admin` — разрешено, `depot1`,
+  `depot2` — запрещено.
+
+== 4. Критерии приёмки
+
+* FR-1: у `director` и `lawyer` есть «ИИ > Чаты», вопрос по данным приложения
+  получает ответ в пределах прав пользователя; `wr_User` модели недоступен.
+* FR-2: у `depot1` и `depot2` пункта меню нет, экран чата не открывается.
+* FR-3: `admin` пользуется чатом без ограничений.
+* FR-4: инструмент возвращает номер, контрагента, этап и срок претензий с
+  истёкшим или истекающим в N дней сроком этапа, N = 7 по умолчанию, закрытые
+  не попадают.
+* FR-5: прочие экраны, меню, права на бизнес-сущности и схема БД не изменились
+  (добавляются только таблицы дополнения), все прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка `include` до `includeAll`, ключа в `application.properties` нет
+  (только `${OPENROUTER_API_KEY}`), четыре зависимости без версий, в ролях
+  добавлен только второй `extends`.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и
+  `DataAssistantTest`; внешних вызовов модели нет.
+* Gate 3 (вручную, нужен `OPENROUTER_API_KEY`): `lawyer` — «сколько претензий
+  на согласовании у ООО «ВагонСервис»» и «претензии с истекающим сроком этапа»;
+  `director` — ремонты и суммы; `depot1` — меню «ИИ» нет; `admin` — работает.
+
+== 6. Риски
+
+* `AiToolsChatUserRole` со `scope = UI`; наследование UI-роли проверено на
+  `WebdavMinimalRole`, здесь роль тянет ещё и сущности диалогов — на Gate 2
+  проверяем `UiShowViewContext`, при отказе идём в MCP `jmix-docs`.
+* Без `OPENROUTER_API_KEY` автоконфигурация может не подставить ключ: тестам
+  не мешает (заглушка в профиле `test`), ключ для стенда даёт ведущий; если
+  приложение без ключа не стартует — сообщаем, в файлы ключ не пишем.
+* Пустой `ToolContext` может уронить статус-публикацию: тогда метод с логикой
+  отделяем от `@Tool`-обёртки, для модели поведение не меняется.
+* Инструмент идёт через `DataManager`, поэтому entity- и row-level политики
+  соблюдаются; `exclude-entities` на свой инструмент не действует — `wr_User`
+  он не читает.

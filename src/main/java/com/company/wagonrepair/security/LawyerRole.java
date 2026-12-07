@@ -12,13 +12,14 @@ import io.jmix.securityflowui.role.annotation.ViewPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicy;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyAction;
 import io.jmix.uiconstraints.annotation.UiComponentPolicyEffect;
+import io.jmix.aitoolsflowui.security.role.AiToolsChatUserRole;
 import io.jmix.webdavflowui.role.WebdavMinimalRole;
 
 /**
  * Юрист: ведёт претензии и договоры, ремонты и заявки только смотрит.
  */
 @ResourceRole(name = "Юрист", code = LawyerRole.CODE)
-public interface LawyerRole extends WebdavMinimalRole {
+public interface LawyerRole extends WebdavMinimalRole, AiToolsChatUserRole {
 
     String CODE = "lawyer";
 
