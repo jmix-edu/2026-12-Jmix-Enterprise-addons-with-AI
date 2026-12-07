@@ -1,6 +1,7 @@
 package com.company.wagonrepair.security;
 
 import com.company.wagonrepair.entity.*;
+import com.company.wagonrepair.view.techclaim.TechClaimDetailView;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.role.annotation.EntityAttributePolicy;
@@ -8,6 +9,9 @@ import io.jmix.security.role.annotation.EntityPolicy;
 import io.jmix.security.role.annotation.ResourceRole;
 import io.jmix.securityflowui.role.annotation.MenuPolicy;
 import io.jmix.securityflowui.role.annotation.ViewPolicy;
+import io.jmix.uiconstraints.annotation.UiComponentPolicy;
+import io.jmix.uiconstraints.annotation.UiComponentPolicyAction;
+import io.jmix.uiconstraints.annotation.UiComponentPolicyEffect;
 
 /**
  * Юрист: ведёт претензии и договоры, ремонты и заявки только смотрит.
@@ -48,6 +52,10 @@ public interface LawyerRole {
     @EntityAttributePolicy(entityClass = Wagon.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = Wagon.class, actions = EntityPolicyAction.READ)
     void dictionaries();
+
+    @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "filesDataGrid.removeAction",
+            action = UiComponentPolicyAction.ENABLED, effect = UiComponentPolicyEffect.DENY)
+    void techClaimCard();
 
     @MenuPolicy(menuIds = {"wr_RepairClaim.list", "wr_RepairClaim.board", "wr_RepairClaim.waitingMap", "wr_Repair.list", "wr_DocumentPacket.list", "wr_DocumentPacket.board", "wr_TechClaim.list",
             "wr_Wagon.list", "wr_Depot.list", "wr_Contract.list", "wr_Contractor.list", "wr_Station.list", "wr_Railway.list"})

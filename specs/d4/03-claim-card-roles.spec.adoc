@@ -1,0 +1,120 @@
+= D4-03. Карточка претензии для разных ролей
+:status: approved
+:date: 2026-12-04
+:author: Koda
+:day: d4
+
+== 1. Цель
+
+Карточка претензии `wr_TechClaim.detail` ведёт себя по-разному для трёх ролей
+(дополнение UI Constraints): сотрудник депо не видит «Сумму»; дирекция не
+меняет вручную «Этап» и «Срок этапа» — поля только для чтения; юрист не может
+удалить файл претензии — действие удаления недоступно, удаляет только
+администратор. Остальное в карточке у всех ролей как сейчас. Дескриптор
+карточки, меню, права на данные и схема БД не меняются.
+
+== 2. Решение
+
+Все нужные id в карточке уже есть, правится только безопасность:
+`amountField`, `stageField`, `stageDeadlineField`, `dataGrid id="filesDataGrid"`
+с `action id="removeAction"` (кнопка `filesButtonsPanel` привязана к тому же
+действию, поэтому одна политика закрывает и кнопку, и контекстное меню).
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| В `dependencies`: `implementation 'io.jmix.uiconstraints:jmix-uiconstraints-starter'`
+  без версии. Premium-репозиторий и credentials уже есть. Changelog дополнения
+  не подключаем.
+
+| `security/DepotEmployeeRole.java` | изменить
+| Новый метод `techClaimCard()`:
+  `@UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds =
+  "amountField", action = UiComponentPolicyAction.VISIBLE, effect =
+  UiComponentPolicyEffect.DENY)`. Существующие политики и `scope` роли не трогаем.
+
+| `security/DirectorateRole.java` | изменить
+| Новый метод `techClaimCard()`: два `@UiComponentPolicy` с `viewClass =
+  TechClaimDetailView.class`, `componentIds = "stageField"` и
+  `"stageDeadlineField"`, `action = ENABLED`, `effect = DENY`.
+
+| `security/LawyerRole.java` | изменить
+| Новый метод `techClaimCard()`: `@UiComponentPolicy(viewClass =
+  TechClaimDetailView.class, componentIds = "filesDataGrid.removeAction",
+  action = ENABLED, effect = DENY)`. `createAction`/`editAction` и права на
+  `TechClaimFile` остаются как есть.
+
+| `TechClaimUiConstraintsTest` | создать
+| См. §3.
+|===
+
+`ENABLED + DENY` на поле значения делает его только для чтения, на действии —
+недоступным. Политики «запрещающие»: роли без политики (`admin`) видят карточку
+как раньше. `scope` ролей не задаём: иначе изменились бы права этих же ролей в
+API, а задача — только UI.
+
+Отвергнуто: прятать поле суммы через `EntityAttributePolicy` — изменило бы
+права на данные и убрало бы сумму ещё и из списка претензий.
+
+== 3. Тест
+
+`TechClaimUiConstraintsTest` (`@UiTest` + `TabbedModeTestAssistConfiguration`,
+профиль `test`). Вспомогательный метод: под `systemAuthenticator.withUser(user,
+...)` создать `UiComponentPolicyContext("wr_TechClaim.detail", <путь>)`,
+применить `accessManager.applyRegisteredConstraints(context)` и вернуть
+`isVisiblePermitted()` / `isEnabledPermitted()`.
+
+* `depot1`: `amountField` — видимость запрещена, доступность разрешена;
+  `descriptionField` — видимость и доступность разрешены (политика узкая).
+* `director`: `stageField` и `stageDeadlineField` — видимы, но недоступны;
+  `amountField` видим, `descriptionField` доступен.
+* `lawyer`: `filesDataGrid.removeAction` недоступно, `filesDataGrid.createAction`
+  и `filesDataGrid.editAction` доступны.
+* `admin`: все перечисленные пути разрешены и видимы (политики ничего не
+  запрещают).
+* Реальная карточка: под `director` открыть `TechClaimDetailView` на любой
+  претензии (unconstrained load) — после открытия `stageField` и
+  `stageDeadlineField` не принимают ввод (`isReadOnly()` либо `!isEnabled()` —
+  что именно выставит дополнение, сверяем при реализации; критерий один: ввод
+  невозможен), `amountField` виден. Под `lawyer` — у `filesDataGrid`
+  `getAction("removeAction").isEnabled()` ложно, `createAction` истинно.
+  Под `depot1` карточку не открываем: row-level политика может не дать ни одной
+  видимой претензии, для этой роли достаточно проверки контекста.
+
+== 4. Критерии приёмки
+
+* FR-1: у `depot1` в карточке нет поля «Сумма», остальные поля и действия — как
+  раньше; в списке претензий колонка суммы остаётся.
+* FR-2: у `director` «Этап» и «Срок этапа» только для чтения, остальные поля
+  редактируются как раньше.
+* FR-3: у `lawyer` удаление файла недоступно и кнопкой, и из контекстного меню
+  таблицы; создание и редактирование файлов работают; у `admin` удаление
+  работает.
+* FR-4: политики применяются после открытия карточки (после `ReadyEvent`).
+* FR-5: прочие экраны, меню, права на данные и схема БД не изменились, все
+  прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка: id `amountField`, `stageField`, `stageDeadlineField` и пара
+  `filesDataGrid` + `removeAction` есть в `tech-claim-detail-view.xml`;
+  `viewClass` — `TechClaimDetailView` с `@ViewController(id =
+  "wr_TechClaim.detail")`; diff ролей содержит только новые UI-политики.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и
+  `TechClaimUiConstraintsTest`.
+* Gate 3 (вручную): `admin/admin` — карточка как раньше, удаление файла
+  работает; `depot1` — суммы нет; `director` — этап и срок серые; `lawyer` —
+  удаление файла недоступно, создание и правка файла работают.
+
+== 6. Риски
+
+* Скрытое поле оставляет пустое место в форме — косметика, разметку не правим.
+* Ограничение только UI: юрист по-прежнему может удалить файл через data layer
+  или API — права на данные по условию задачи не меняем.
+* Политика привязана к пути `filesDataGrid.removeAction`: переименование
+  действия в дескрипторе молча снимет запрет, поэтому путь проверяется тестом.
+* Сборка впервые тянет premium-зависимость: без credentials в
+  `~/.gradle/gradle.properties` Gate 2 не пройдёт.
