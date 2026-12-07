@@ -45,7 +45,7 @@
                   jmix:candidateUsersSource="userListProvider"
                   jmix:candidateUsersValue="techClaimUserProvider">
             <extensionElements>
-                <jmix:formData type="input-dialog" openMode="DIALOG">
+                <jmix:formData type="jmix-screen" openMode="DIALOG" screenId="wr_TechClaim.approval">
                     <jmix:formOutcomes>
                         <jmix:formOutcome id="approve" caption="Согласовать"/>
                         <jmix:formOutcome id="return" caption="Вернуть на доработку"/>

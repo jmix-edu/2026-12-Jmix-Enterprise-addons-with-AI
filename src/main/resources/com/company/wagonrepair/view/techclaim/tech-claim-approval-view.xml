@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://TechClaimApprovalView.title"
+      focusComponent="form">
+    <data>
+        <instance id="techClaimDc"
+                  class="com.company.wagonrepair.entity.TechClaim"/>
+    </data>
+    <layout>
+        <formLayout id="form" dataContainer="techClaimDc">
+            <responsiveSteps>
+                <responsiveStep minWidth="0" columns="1"/>
+                <responsiveStep minWidth="40em" columns="2"/>
+            </responsiveSteps>
+            <textField id="numberField" property="number" readOnly="true"/>
+            <entityPicker id="contractorField" property="contractor" readOnly="true"/>
+            <textField id="amountField" property="amount" readOnly="true"/>
+            <textArea id="descriptionField" property="description" readOnly="true"
+                      colspan="2"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="approveBtn" text="msg://TechClaimApprovalView.approve"/>
+            <button id="returnBtn" text="msg://TechClaimApprovalView.return"/>
+        </hbox>
+    </layout>
+</view>

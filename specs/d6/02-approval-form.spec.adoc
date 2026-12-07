@@ -1,0 +1,134 @@
+= D6-02. Экран «Согласование претензии» для задачи approveClaim
+:status: approved
+:date: 2026-12-02
+:author: Koda
+:day: d6
+
+== 1. Цель
+
+Сейчас задачу «Согласовать претензию» дирекция видит как пустой диалог с двумя
+кнопками: у `approveClaim` стоит `input-dialog` без полей, поэтому согласовать
+претензию можно вслепую. Даём задаче форму-экран «Согласование претензии»:
+номер, контрагент, сумма, описание претензии только для чтения и те же два
+исхода — «Согласовать» и «Вернуть на доработку». Процесс (исходы, ветки, этапы),
+прочие задачи и экраны не меняются; прежние тесты остаются зелёными.
+
+== 2. Решение
+
+[cols="3,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `src/main/resources/processes/tech-claim.bpmn20.xml` | изменить
+| Только у `approveClaim`: `<jmix:formData type="jmix-screen" openMode="DIALOG"
+  screenId="wr_TechClaim.approval">` с прежними `<jmix:formOutcomes>`
+  (`approve` «Согласовать», `return` «Вернуть на доработку»). Остальные задачи,
+  условия, шлюзы и DI-секция без изменений.
+
+| `view/techclaim/TechClaimApprovalView.java` | создать
+| `extends StandardView` (без `@Route` — экран открывается только из задачи),
+  `@ViewController(id = "wr_TechClaim.approval")`,
+  `@ViewDescriptor(path = "tech-claim-approval-view.xml")`,
+  `@ProcessForm(outcomes = {@Outcome(id = "approve"), @Outcome(id = "return")})`
+  (`io.jmix.bpmflowui.processform.annotation.ProcessForm`, `.Outcome`);
+  `@ProcessVariable private TechClaim techClaim`
+  (`io.jmix.bpmflowui.processform.annotation.ProcessVariable`),
+  `@Autowired DataManager`, `ProcessFormContext`. Обработчики кнопок:
+  `processFormContext.taskCompletion().withOutcome("approve" | "return").complete()`
+  -> `closeWithDefaultAction()`. `saveInjectedProcessVariables` не вызываем:
+  форма ничего не правит и сущность не сохраняет.
+
+| `.../view/techclaim/tech-claim-approval-view.xml` | создать
+| `<instance id="techClaimDc" class="...TechClaim"/>` без loader; поля §3;
+  кнопки `approveBtn` и `returnBtn`; `title="msg://TechClaimApprovalView.title"`.
+
+| `security/DirectorateRole.java` | изменить
+| `"wr_TechClaim.approval"` в `@ViewPolicy(viewIds = ...)` — иначе форма задачи
+  не откроется у дирекции. Прав сущностей хватает: `TechClaim` с `READ`/`MODIFY`,
+  `Contractor` — `READ`.
+
+| `messages_ru.properties` | изменить
+| `...view.techclaim/TechClaimApprovalView.title=Согласование претензии`,
+  `...TechClaimApprovalView.approve=Согласовать`,
+  `...TechClaimApprovalView.return=Вернуть на доработку`.
+
+| `TechClaimApprovalFormTest` | создать | §4.
+|===
+
+Меню не трогаем: у экрана нет маршрута и пункта меню.
+
+== 3. Экран
+
+[cols="2,4",options="header"]
+|===
+| Элемент | Настройка
+
+| `form` (`formLayout`, `dataContainer="techClaimDc"`)
+| Две колонки от `40em`, иначе одна (как в карточке претензии).
+
+| `numberField` | `textField property="number"`, `readOnly="true"`.
+
+| `contractorField` | `entityPicker property="contractor"`, `readOnly="true"`, без
+  actions: имя контрагента нужно показать, выбор не нужен.
+
+| `amountField` | `textField property="amount"`, `readOnly="true"`.
+
+| `descriptionField` | `textArea property="description"`, `readOnly="true"`,
+  `colspan="2"`.
+
+| `approveBtn`, `returnBtn` | `<button id="approveBtn" text="msg://..."/>` и
+  аналог для `returnBtn`; подписи совпадают с подписями исходов процесса.
+|===
+
+`BeforeShowEvent`: `techClaim` приходит отсоединённой сущностью, поэтому, если
+она не `null`, перечитываем её `dataManager.load(TechClaim.class).id(id)` с планом
+`_base` + `contractor` (`FetchPlans.builder(...).addFetchPlan(FetchPlan.BASE)
+.add("contractor")`) и кладём в `techClaimDc.setItem(...)`; иначе форма пустая.
+
+== 4. Тесты
+
+`TechClaimApprovalFormTest` — `@UiTest`, `@SpringBootTest` +
+`TabbedModeTestAssistConfiguration`, `@ExtendWith(AuthenticatedAsAdmin.class)`,
+`@ActiveProfiles("test")`, как `TechClaimProcessTest`.
+
+. BPMN читается из classpath (`processes/tech-claim.bpmn20.xml`): у `approveClaim`
+  `formData type="jmix-screen"`, `screenId` = id экрана из его `@ViewController`,
+  исходы = `@ProcessForm.outcomes` (`approve`, `return`); другие задачи форму
+  `jmix-screen` не используют.
+. Экран открывается через `viewBuilders`: поля `numberField`, `contractorField`,
+  `amountField`, `descriptionField` — `readOnly`, обе кнопки на месте.
+. `ResourceRoleRepository.getRoleByCode(DirectorateRole.CODE)` — view policy
+  содержит `wr_TechClaim.approval`.
+
+Существующие `TechClaimProcessTest` и остальные тесты не меняются.
+
+== 5. Критерии приёмки и гейты
+
+FR-1: у дирекции задача «Согласовать претензию» открывается экраном
+«Согласование претензии» с номером, контрагентом, суммой и описанием претензии
+только для чтения. FR-2: «Согласовать» завершает задачу исходом `approve`
+(этап «Направлена», задача «Зафиксировать ответ»), «Вернуть на доработку» —
+исходом `return` (этап «Подготовка», задача «Подготовить претензию»); ветки
+процесса и этапы не изменились. FR-3: прочие задачи и экраны, меню, права
+и схема данных не изменились, прежние тесты зелёные.
+
+Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+сверка: `screenId` в BPMN = `@ViewController`-id = запись в `@ViewPolicy`;
+ключи `msg://` кнопок и заголовка есть в бандле; исходы в `@ProcessForm` = исходы
+в BPMN. Gate 2: `./gradlew clean test` — зелёные `TechClaimApprovalFormTest` и все
+прежние. Gate 3 (вручную): `lawyer/lawyer` — запустить претензию, «Подготовить
+претензию» -> «На согласование»; `director/director` — «Мои задачи» -> «Забрать
+задачу и продолжить»: виден экран с номером, контрагентом, суммой и описанием,
+поля не редактируются; «Вернуть на доработку» -> этап «Подготовка», у юриста
+снова «Подготовить претензию»; повторно «Согласовать» -> этап «Направлена».
+Проверить, что «Подготовить претензию» по-прежнему открывается прежним диалогом.
+
+== 6. Риски
+
+* Форма откроется только у роли с view policy: дирекция получила
+  `wr_TechClaim.approval`, остальным задача и не назначается.
+* Если переменная `techClaim` не пришла или претензия удалена, поля будут
+  пустыми, но кнопки рабочими — задача завершится выбранным исходом.
+* Изменённый BPMN деплоится новой версией сам; экземпляры, запущенные до правки,
+  останутся на старой версии с пустым диалогом, пока их не завершат или не
+  перезапустят — для учебного стенда принимаем.

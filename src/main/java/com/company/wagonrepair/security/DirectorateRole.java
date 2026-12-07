@@ -69,6 +69,7 @@ public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole,
             "wr_Wagon.list", "wr_Depot.list", "wr_Depot.map", "wr_Repair.emptyRun", "wr_Contract.list", "wr_Contractor.list", "wr_Station.list", "wr_Railway.list"})
     @ViewPolicy(viewIds = {"wr_RepairClaim.list", "wr_RepairClaim.board", "wr_RepairClaim.waitingMap", "wr_RepairClaim.detail", "wr_Repair.list", "wr_Repair.detail",
             "wr_Repair.emptyRun", "wr_DocumentPacket.list", "wr_DocumentPacket.board", "wr_DocumentPacket.detail", "wr_TechClaim.list", "wr_TechClaim.detail",
+            "wr_TechClaim.approval",
             "wr_TechClaimFile.detail", "wr_Wagon.list", "wr_Wagon.detail", "wr_Depot.list", "wr_Depot.detail", "wr_Depot.map",
             "wr_Contract.list", "wr_Contract.detail", "wr_Contractor.list", "wr_Contractor.detail",
             "wr_Station.list", "wr_Station.detail", "wr_Railway.list", "wr_Railway.detail",
