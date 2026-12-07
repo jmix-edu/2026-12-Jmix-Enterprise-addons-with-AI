@@ -2,6 +2,8 @@ package com.company.wagonrepair.security;
 
 import com.company.wagonrepair.entity.*;
 import com.company.wagonrepair.view.techclaim.TechClaimDetailView;
+
+import io.jmix.bpmflowui.security.role.BpmProcessActorRole;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.role.annotation.EntityAttributePolicy;
@@ -19,7 +21,7 @@ import io.jmix.webdavflowui.role.WebdavMinimalRole;
  * Дирекция: видит всё, создаёт и правит претензии, заявки и ремонты только смотрит.
  */
 @ResourceRole(name = "Дирекция", code = DirectorateRole.CODE)
-public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole {
+public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole, BpmProcessActorRole {
 
     String CODE = "directorate";
 

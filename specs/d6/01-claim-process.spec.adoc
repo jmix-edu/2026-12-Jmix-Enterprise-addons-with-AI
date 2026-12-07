@@ -1,0 +1,169 @@
+= D6-01. Процесс «Претензия депо» (Jmix BPM)
+:status: approved
+:date: 2026-12-02
+:author: Koda
+:day: d6
+
+== 1. Цель
+
+Претензия к депо идёт по этапам процессом Jmix BPM (ключ `tech-claim`):
+юрист готовит -> дирекция согласует или возвращает на доработку -> юрист
+фиксирует ответ контрагента. Этап `TechClaim.stage` меняет сам процесс. Задачи
+юриста — групповые для всех с ролью юриста, дирекции — для всех с ролью
+дирекции. Запуск — кнопкой «Запустить претензию» в карточке претензии: карточка
+сохраняется и закрывается, ключ экземпляра — номер претензии. Прочие экраны,
+меню, права и схема данных не меняются; прежние тесты остаются зелёными.
+
+== 2. Решение
+
+[cols="3,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `build.gradle` | изменить
+| `io.jmix.bpm:jmix-bpm-starter`, `io.jmix.bpm:jmix-bpm-flowui-starter` без
+  версий (их задаёт BOM 3.1.1).
+
+| `.../wagonrepair/liquibase/changelog.xml` | изменить
+| `<include file="/io/jmix/bpm/liquibase/changelog.xml"/>` — иначе «Мои задачи»
+  падают на `BPM_USER_GROUP_ROLE`.
+
+| `src/main/resources/processes/tech-claim.bpmn20.xml` | создать
+| Процесс `id="tech-claim"`, `isExecutable="true"`, xmlns `flowable` и `jmix`;
+  шаги — §3. DI-секцию не пишем: на деплой и исполнение не влияет (§6).
+
+| `service/TechClaimUserProvider.java` | создать
+| `@Component("techClaimUserProvider")` + `@UserListProvider(value =
+  "techClaimUserProvider")`; `lawyers()` / `directors()` -> общий
+  `usersByRole(code)` по `LawyerRole.CODE` / `DirectorateRole.CODE`:
+  `UnconstrainedDataManager.load(RoleAssignmentEntity.class).all().list()`,
+  фильтр по `getRoleCode()` в памяти, результат — `getUsername()`.
+
+| `security/LawyerRole`, `security/DirectorateRole` | изменить
+| `extends io.jmix.bpmflowui.security.role.BpmProcessActorRole` — доступ к
+  «Моим задачам» и формам задач; правка кода роли действует и на уже созданной
+  базе, переназначать роли не нужно.
+
+| `view/techclaim/TechClaimDetailView.java` | изменить
+| `@Autowired RuntimeService runtimeService` (`org.flowable.engine`);
+  `@Subscribe("startProcessButton")` на `ClickEvent<JmixButton>`: снимок
+  `TechClaim claim = getEditedEntity()`, затем
+  `closeWithSave().then(() -> runtimeService.startProcessInstanceByKey("tech-claim",
+  claim.getNumber(), Map.of("techClaim", claim)))`. При неудачном сохранении
+  `then` не срабатывает, карточка остаётся открытой. Кнопка недоступна, если по
+  претензии уже есть активный экземпляр `tech-claim`: в `BeforeShowEvent`
+  `startProcessButton.setEnabled(!hasActiveProcess(claim.getNumber()))`, где
+  `hasActiveProcess` = `runtimeService.createProcessInstanceQuery()
+  .processDefinitionKey("tech-claim").processInstanceBusinessKey(number).count() > 0`.
+  Повторная проверка в обработчике клика: при активном экземпляре процесс не
+  стартует.
+
+| `.../view/techclaim/tech-claim-detail-view.xml` | изменить
+| В `detailActions` перед «Сохранить и закрыть» —
+  `<button id="startProcessButton" text="msg://...TechClaimDetailView.startProcess"/>`.
+
+| `messages_ru.properties` | изменить
+| `...view.techclaim/TechClaimDetailView.startProcess=Запустить претензию`.
+
+| `TechClaimProcessTest` | создать | §4.
+|===
+
+Меню не трогаем: раздел BPM дополнение добавляет само (композитное меню).
+
+== 3. Процесс
+
+[cols="2,4",options="header"]
+|===
+| Элемент | Настройка
+
+| `start` -> `prepareClaim`
+| Старт; этап остаётся `PREPARATION` (значение по умолчанию у сущности).
+
+| `prepareClaim` «Подготовить претензию»
+| `flowable:candidateUsers="${techClaimUserProvider.lawyers()}"`,
+  `jmix:candidateUsersSource="userProvider"`,
+  `jmix:candidateUsersValue="techClaimUserProvider"`; форма
+  `<jmix:formData type="input-dialog" openMode="DIALOG">` с единственным
+  исходом `submit` («На согласование»), полей нет.
+
+| `toApprovalStage`
+| `serviceTask flowable:type="jmix-modify-entity"`: `entityName=wr_TechClaim`,
+  `processVariable=techClaim`, `entityAttributes=[{"name":"stage",
+  "valueType":"directValue","value":"APPROVAL"}]` (значения в `flowable:string`).
+
+| `approveClaim` «Согласовать претензию»
+| `flowable:candidateUsers="${techClaimUserProvider.directors()}"` с теми же
+  `jmix:candidateUsersSource/Value`; исходы `approve` («Согласовать») и
+  `return` («Вернуть на доработку»).
+
+| `approvalGateway` (exclusive)
+| Ветка `return`: `${execution.getVariable('approveClaim_result') != null &&
+  bpm_UserTaskResults.containsOutcome(execution.getVariable('approveClaim_result'),
+  'return')}` -> `toPreparationStage` (`stage=PREPARATION`) -> `prepareClaim`;
+  ветка `approve` — то же с `'approve'` -> `toSentStage` (`stage=SENT`).
+  Условия — в CDATA (иначе `&amp;&amp;`).
+
+| `recordAnswer` «Зафиксировать ответ»
+| Кандидаты-юристы (как у `prepareClaim`); исходы `satisfied`
+  («Удовлетворена») и `rejected` («Отклонена»).
+
+| `answerGateway` (exclusive)
+| Ветки по `recordAnswer_result`: `satisfied` -> `stage=SATISFIED`,
+  `rejected` -> `stage=REJECTED`, далее `end`.
+|===
+
+== 4. Тесты
+
+`TechClaimProcessTest` — `@SpringBootTest`, `@ExtendWith(AuthenticatedAsAdmin.class)`,
+`@ActiveProfiles("test")`; своя претензия через `DataManager` на ссылках
+учебных данных, в `@AfterEach` удаляется вместе с экземплярами процесса по её
+номеру.
+
+. `lawyers()` содержит `lawyer` и не содержит `director`; `directors()` — наоборот.
+. Запуск под `lawyer`: businessKey = номер, активна `prepareClaim`, `lawyer` в
+  кандидатах, этап `PREPARATION`.
+. `submit` -> этап `APPROVAL`, активна `approveClaim`, кандидат `director`.
+. `director` с `return` -> этап `PREPARATION`, снова `prepareClaim`; повторный
+  `submit`, `approve` -> этап `SENT`, активна `recordAnswer`; `satisfied` ->
+  этап `SATISFIED`, экземпляр завершён.
+. Второй экземпляр: `submit` -> `approve` -> `rejected` -> `REJECTED`, завершён.
+. `BpmProcessActorRole.class.isAssignableFrom(...)` для обеих ролей.
+. Кнопка «Запустить претензию» недоступна при активном экземпляре по номеру
+  претензии и доступна после его завершения.
+
+== 5. Критерии приёмки и гейты
+
+FR-1: процесс задеплоен при старте; «Запустить претензию» сохраняет и закрывает
+карточку, создаёт экземпляр с ключом = номер; при активном экземпляре по этому
+номеру кнопка недоступна и второй экземпляр не создаётся. FR-2: «Подготовить претензию» —
+групповая задача юристам, «На согласование» ставит «Согласование» и создаёт
+задачу дирекции. FR-3: «Согласовать претензию» — групповая задача дирекции;
+«Вернуть на доработку» ставит «Подготовка» и возвращает шаг 1, «Согласовать» —
+«Направлена» плюс задача фиксации ответа. FR-4: «Зафиксировать ответ» —
+групповая задача юристам; «Удовлетворена» / «Отклонена» ставят одноимённый
+этап и завершают процесс. FR-5: у `lawyer` и `directorate` есть «Мои задачи»,
+задача забирается штатной кнопкой «Забрать задачу и продолжить». FR-6: прочие
+экраны, меню, права и схема не изменились, прежние тесты зелёные.
+
+Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+сверка BPMN (id задач и исходов совпадают с условиями и выражениями
+кандидатов, у `jmix-modify-entity` три поля, `&&` в CDATA) и ключа кнопки с
+бандлом. Gate 2: `./gradlew clean test` — зелёные `TechClaimProcessTest` и все
+прежние. Gate 3 (вручную): `admin/admin` — «Запустить претензию»: карточка
+закрыта, в BPM -> Process instances экземпляр с businessKey = номер;
+`lawyer/lawyer` — «Мои задачи» -> «Подготовить претензию» -> «Забрать задачу и
+продолжить» -> «На согласование», этап «Согласование»; `director/director` —
+«Согласовать претензию» -> «Вернуть на доработку», этап «Подготовка», у юриста
+снова «Подготовить претензию»; далее «Согласовать» -> «Направлена» ->
+«Зафиксировать ответ» -> «Удовлетворена» (этап «Удовлетворена», процесс
+завершён); второй экземпляр -> «Отклонена».
+
+== 6. Риски
+
+* Роль без пользователей даёт пустой список кандидатов, и задача никому не
+  видна; в учебной базе роли назначены демо-данными.
+* Запуск идёт после закрытия карточки: сбой `startProcessInstanceByKey` не
+  откатывает сохранение — претензия останется без процесса, пользователь увидит
+  ошибку.
+* BPMN без DI-секции: диаграмма в модельере откроется без координат, на деплой
+  и исполнение не влияет.

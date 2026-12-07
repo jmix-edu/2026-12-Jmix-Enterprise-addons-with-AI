@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:jmix="http://jmix.io/schema/bpm/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.jmix.io/process">
+
+    <process id="tech-claim" name="Претензия депо" isExecutable="true">
+
+        <startEvent id="start"/>
+
+        <userTask id="prepareClaim" name="Подготовить претензию"
+                  flowable:candidateUsers="${techClaimUserProvider.lawyers()}"
+                  jmix:candidateUsersSource="userListProvider"
+                  jmix:candidateUsersValue="techClaimUserProvider">
+            <extensionElements>
+                <jmix:formData type="input-dialog" openMode="DIALOG">
+                    <jmix:formOutcomes>
+                        <jmix:formOutcome id="submit" caption="На согласование"/>
+                    </jmix:formOutcomes>
+                </jmix:formData>
+            </extensionElements>
+        </userTask>
+
+        <serviceTask id="toApprovalStage" name="Этап: согласование"
+                     flowable:type="jmix-modify-entity">
+            <extensionElements>
+                <flowable:field name="entityName">
+                    <flowable:string>wr_TechClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="processVariable">
+                    <flowable:string>techClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="entityAttributes">
+                    <flowable:string>[{"name":"stage","valueType":"directValue","value":"APPROVAL"}]</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <userTask id="approveClaim" name="Согласовать претензию"
+                  flowable:candidateUsers="${techClaimUserProvider.directors()}"
+                  jmix:candidateUsersSource="userListProvider"
+                  jmix:candidateUsersValue="techClaimUserProvider">
+            <extensionElements>
+                <jmix:formData type="input-dialog" openMode="DIALOG">
+                    <jmix:formOutcomes>
+                        <jmix:formOutcome id="approve" caption="Согласовать"/>
+                        <jmix:formOutcome id="return" caption="Вернуть на доработку"/>
+                    </jmix:formOutcomes>
+                </jmix:formData>
+            </extensionElements>
+        </userTask>
+
+        <exclusiveGateway id="approvalGateway"/>
+
+        <serviceTask id="toPreparationStage" name="Этап: подготовка"
+                     flowable:type="jmix-modify-entity">
+            <extensionElements>
+                <flowable:field name="entityName">
+                    <flowable:string>wr_TechClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="processVariable">
+                    <flowable:string>techClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="entityAttributes">
+                    <flowable:string>[{"name":"stage","valueType":"directValue","value":"PREPARATION"}]</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <serviceTask id="toSentStage" name="Этап: направлена"
+                     flowable:type="jmix-modify-entity">
+            <extensionElements>
+                <flowable:field name="entityName">
+                    <flowable:string>wr_TechClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="processVariable">
+                    <flowable:string>techClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="entityAttributes">
+                    <flowable:string>[{"name":"stage","valueType":"directValue","value":"SENT"}]</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <userTask id="recordAnswer" name="Зафиксировать ответ"
+                  flowable:candidateUsers="${techClaimUserProvider.lawyers()}"
+                  jmix:candidateUsersSource="userListProvider"
+                  jmix:candidateUsersValue="techClaimUserProvider">
+            <extensionElements>
+                <jmix:formData type="input-dialog" openMode="DIALOG">
+                    <jmix:formOutcomes>
+                        <jmix:formOutcome id="satisfied" caption="Удовлетворена"/>
+                        <jmix:formOutcome id="rejected" caption="Отклонена"/>
+                    </jmix:formOutcomes>
+                </jmix:formData>
+            </extensionElements>
+        </userTask>
+
+        <exclusiveGateway id="answerGateway"/>
+
+        <serviceTask id="toSatisfiedStage" name="Этап: удовлетворена"
+                     flowable:type="jmix-modify-entity">
+            <extensionElements>
+                <flowable:field name="entityName">
+                    <flowable:string>wr_TechClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="processVariable">
+                    <flowable:string>techClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="entityAttributes">
+                    <flowable:string>[{"name":"stage","valueType":"directValue","value":"SATISFIED"}]</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <serviceTask id="toRejectedStage" name="Этап: отклонена"
+                     flowable:type="jmix-modify-entity">
+            <extensionElements>
+                <flowable:field name="entityName">
+                    <flowable:string>wr_TechClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="processVariable">
+                    <flowable:string>techClaim</flowable:string>
+                </flowable:field>
+                <flowable:field name="entityAttributes">
+                    <flowable:string>[{"name":"stage","valueType":"directValue","value":"REJECTED"}]</flowable:string>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+
+        <endEvent id="end"/>
+
+        <sequenceFlow id="flowStart" sourceRef="start" targetRef="prepareClaim"/>
+        <sequenceFlow id="flowPrepared" sourceRef="prepareClaim" targetRef="toApprovalStage"/>
+        <sequenceFlow id="flowToApproval" sourceRef="toApprovalStage" targetRef="approveClaim"/>
+        <sequenceFlow id="flowApproval" sourceRef="approveClaim" targetRef="approvalGateway"/>
+
+        <sequenceFlow id="flowReturn" sourceRef="approvalGateway" targetRef="toPreparationStage">
+            <extensionElements>
+                <jmix:conditionDetails conditionSource="expression"/>
+            </extensionElements>
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('approveClaim_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('approveClaim_result'), 'return')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowBackToPreparation" sourceRef="toPreparationStage" targetRef="prepareClaim"/>
+
+        <sequenceFlow id="flowApprove" sourceRef="approvalGateway" targetRef="toSentStage">
+            <extensionElements>
+                <jmix:conditionDetails conditionSource="expression"/>
+            </extensionElements>
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('approveClaim_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('approveClaim_result'), 'approve')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowToAnswer" sourceRef="toSentStage" targetRef="recordAnswer"/>
+        <sequenceFlow id="flowAnswered" sourceRef="recordAnswer" targetRef="answerGateway"/>
+
+        <sequenceFlow id="flowSatisfied" sourceRef="answerGateway" targetRef="toSatisfiedStage">
+            <extensionElements>
+                <jmix:conditionDetails conditionSource="expression"/>
+            </extensionElements>
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('recordAnswer_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('recordAnswer_result'), 'satisfied')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowSatisfiedEnd" sourceRef="toSatisfiedStage" targetRef="end"/>
+
+        <sequenceFlow id="flowRejected" sourceRef="answerGateway" targetRef="toRejectedStage">
+            <extensionElements>
+                <jmix:conditionDetails conditionSource="expression"/>
+            </extensionElements>
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('recordAnswer_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('recordAnswer_result'), 'rejected')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowRejectedEnd" sourceRef="toRejectedStage" targetRef="end"/>
+
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_techClaim">
+        <bpmndi:BPMNPlane bpmnElement="tech-claim" id="BPMNPlane_techClaim">
+
+            <bpmndi:BPMNShape bpmnElement="start" id="BPMNShape_start">
+                <omgdc:Bounds x="100" y="142" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="prepareClaim" id="BPMNShape_prepareClaim">
+                <omgdc:Bounds x="180" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toApprovalStage" id="BPMNShape_toApprovalStage">
+                <omgdc:Bounds x="330" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="approveClaim" id="BPMNShape_approveClaim">
+                <omgdc:Bounds x="480" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="approvalGateway" id="BPMNShape_approvalGateway">
+                <omgdc:Bounds x="630" y="135" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toSentStage" id="BPMNShape_toSentStage">
+                <omgdc:Bounds x="730" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="recordAnswer" id="BPMNShape_recordAnswer">
+                <omgdc:Bounds x="880" y="120" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="answerGateway" id="BPMNShape_answerGateway">
+                <omgdc:Bounds x="1030" y="135" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toSatisfiedStage" id="BPMNShape_toSatisfiedStage">
+                <omgdc:Bounds x="1130" y="20" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toRejectedStage" id="BPMNShape_toRejectedStage">
+                <omgdc:Bounds x="1130" y="220" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="end" id="BPMNShape_end">
+                <omgdc:Bounds x="1290" y="142" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="toPreparationStage" id="BPMNShape_toPreparationStage">
+                <omgdc:Bounds x="180" y="280" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+
+            <bpmndi:BPMNEdge bpmnElement="flowStart" id="BPMNEdge_flowStart">
+                <omgdi:waypoint x="136" y="160"/>
+                <omgdi:waypoint x="180" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowPrepared" id="BPMNEdge_flowPrepared">
+                <omgdi:waypoint x="280" y="160"/>
+                <omgdi:waypoint x="330" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowToApproval" id="BPMNEdge_flowToApproval">
+                <omgdi:waypoint x="430" y="160"/>
+                <omgdi:waypoint x="480" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowApproval" id="BPMNEdge_flowApproval">
+                <omgdi:waypoint x="580" y="160"/>
+                <omgdi:waypoint x="630" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowReturn" id="BPMNEdge_flowReturn">
+                <omgdi:waypoint x="655" y="185"/>
+                <omgdi:waypoint x="655" y="320"/>
+                <omgdi:waypoint x="280" y="320"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowBackToPreparation" id="BPMNEdge_flowBackToPreparation">
+                <omgdi:waypoint x="230" y="280"/>
+                <omgdi:waypoint x="230" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowApprove" id="BPMNEdge_flowApprove">
+                <omgdi:waypoint x="680" y="160"/>
+                <omgdi:waypoint x="730" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowToAnswer" id="BPMNEdge_flowToAnswer">
+                <omgdi:waypoint x="830" y="160"/>
+                <omgdi:waypoint x="880" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowAnswered" id="BPMNEdge_flowAnswered">
+                <omgdi:waypoint x="980" y="160"/>
+                <omgdi:waypoint x="1030" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowSatisfied" id="BPMNEdge_flowSatisfied">
+                <omgdi:waypoint x="1055" y="135"/>
+                <omgdi:waypoint x="1055" y="60"/>
+                <omgdi:waypoint x="1130" y="60"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowSatisfiedEnd" id="BPMNEdge_flowSatisfiedEnd">
+                <omgdi:waypoint x="1230" y="60"/>
+                <omgdi:waypoint x="1265" y="60"/>
+                <omgdi:waypoint x="1265" y="160"/>
+                <omgdi:waypoint x="1290" y="160"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowRejected" id="BPMNEdge_flowRejected">
+                <omgdi:waypoint x="1055" y="185"/>
+                <omgdi:waypoint x="1055" y="260"/>
+                <omgdi:waypoint x="1130" y="260"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowRejectedEnd" id="BPMNEdge_flowRejectedEnd">
+                <omgdi:waypoint x="1230" y="260"/>
+                <omgdi:waypoint x="1275" y="260"/>
+                <omgdi:waypoint x="1275" y="160"/>
+                <omgdi:waypoint x="1290" y="160"/>
+            </bpmndi:BPMNEdge>
+
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>

@@ -22,6 +22,8 @@ import io.jmix.webdav.entity.WebdavDocument;
 import io.jmix.webdavflowui.component.WebdavDocumentLink;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import org.flowable.engine.RuntimeService;
+import java.util.Map;
 @Route(value = "techClaims/:id", layout = MainView.class)
 @ViewController(id = "wr_TechClaim.detail")
 @ViewDescriptor(path = "tech-claim-detail-view.xml")
@@ -84,5 +86,39 @@ public class TechClaimDetailView extends StandardDetailView<TechClaim> {
                     .withType(Notifications.Type.ERROR)
                     .show();
         }
+    }
+
+    private static final String PROCESS_KEY = "tech-claim";
+
+    @Autowired
+    private RuntimeService runtimeService;
+
+    @ViewComponent
+    private JmixButton startProcessButton;
+
+    @Subscribe
+    public void onBeforeShow(final BeforeShowEvent event) {
+        TechClaim claim = getEditedEntity();
+        startProcessButton.setEnabled(claim != null && !hasActiveProcess(claim.getNumber()));
+    }
+
+    @Subscribe("startProcessButton")
+    public void onStartProcessButtonClick(final ClickEvent<JmixButton> event) {
+        TechClaim claim = getEditedEntity();
+        if (claim == null || claim.getNumber() == null || hasActiveProcess(claim.getNumber())) {
+            return;
+        }
+        closeWithSave().then(() -> runtimeService.startProcessInstanceByKey(
+                PROCESS_KEY, claim.getNumber(), Map.of("techClaim", claim)));
+    }
+
+    private boolean hasActiveProcess(String number) {
+        if (number == null || number.isBlank()) {
+            return false;
+        }
+        return runtimeService.createProcessInstanceQuery()
+                .processDefinitionKey(PROCESS_KEY)
+                .processInstanceBusinessKey(number)
+                .count() > 0;
     }
 }

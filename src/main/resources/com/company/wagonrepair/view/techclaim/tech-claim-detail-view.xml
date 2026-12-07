@@ -84,6 +84,7 @@
             </columns>
         </dataGrid>
         <hbox id="detailActions">
+            <button id="startProcessButton" text="msg://TechClaimDetailView.startProcess"/>
             <button id="saveAndCloseButton" action="saveCloseAction"/>
             <button id="closeButton" action="closeAction"/>
         </hbox>

@@ -2,6 +2,8 @@ package com.company.wagonrepair.security;
 
 import com.company.wagonrepair.entity.*;
 import com.company.wagonrepair.view.techclaim.TechClaimDetailView;
+
+import io.jmix.bpmflowui.security.role.BpmProcessActorRole;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.reports.entity.Report;
 import io.jmix.reports.entity.ReportExecution;
@@ -23,7 +25,7 @@ import io.jmix.webdavflowui.role.WebdavMinimalRole;
  * Юрист: ведёт претензии и договоры, ремонты и заявки только смотрит.
  */
 @ResourceRole(name = "Юрист", code = LawyerRole.CODE)
-public interface LawyerRole extends WebdavMinimalRole, AiToolsChatUserRole {
+public interface LawyerRole extends WebdavMinimalRole, AiToolsChatUserRole, BpmProcessActorRole {
 
     String CODE = "lawyer";
 
