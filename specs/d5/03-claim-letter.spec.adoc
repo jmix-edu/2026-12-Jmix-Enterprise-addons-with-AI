@@ -1,0 +1,170 @@
+= D5-03. Письмо-претензия контрагенту из карточки претензии
+:status: approved
+:date: 2026-12-07
+:author: Koda
+:day: d5
+
+== 1. Цель
+
+Юрист в карточке претензии нажимает «Сформировать письмо»: приложение отчётом
+(DOCX-шаблон `report/claim-letter.docx`) строит письмо и кладёт его в файлы этой
+претензии документом WebDAV с версиями — как если бы юрист загрузил файл сам.
+Дальше письмо правится в офисном редакторе по ссылке, каждая правка — версия.
+Кнопка есть у юриста и администратора, у дирекции и сотрудника депо её нет.
+Повторное формирование добавляет новый файл, старые не меняются. Остальные
+экраны и права не трогаем, шаблон не меняем.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `report/ClaimLetterReport.java` | создать
+| Класс отчёта `@ReportDef(code = "claim-letter", name = "Письмо-претензия")`,
+  `@TemplateDef(isDefault = true, code = "docx",
+  filePath = "com/company/wagonrepair/report/claim-letter.docx",
+  outputType = ReportOutputType.DOCX, outputNamePattern = "Письмо-претензия
+  ${Claim.number}.docx")`, `@InputParameterDef(alias = "claim",
+  ParameterType.ENTITY, required = true,
+  @EntityParameterDef(entityClass = TechClaim.class))`,
+  `@BandDef(name = "Root", root = true)` и
+  `@BandDef(name = "Claim", parent = "Root", dataSets = @DataSetDef(name =
+  "claim", type = DataSetType.DELEGATE))`. `@DataSetDelegate(name = "claim")`
+  возвращает `ReportDataLoader`: из `params.get("claim")` собирает одну строку
+  `Map<String, Object>` со всеми полями шаблона, **всеми строками**:
+  `number`, `contractorName`, `contractorInn` (null -> ""),
+  `wagonNumber` = `repeatedRepair.wagon.number`,
+  `originalRepairNumber`, `originalDepotName` = `originalRepair.depot.name`,
+  `originalRepairEnd` и `repeatedRepairStart` и `stageDeadline` — `dd.MM.yyyy`
+  (null -> ""), `amount` — `setScale(2, HALF_UP).toPlainString()` с точкой,
+  заменённой на запятую (null -> ""), `description` (null -> ""),
+  `today` = `TimeSource.currentDate()` в `dd.MM.yyyy`.
+
+| `service/ClaimLetterService.java` | создать
+| `generateLetter(TechClaim claim)` (бизнес-логика без UI). Перечитывает
+  претензию `DataManager` (права пользователя) с планом: `contractor`,
+  `originalRepair` + `depot`, `repeatedRepair` + `wagon` — иначе делегат упадёт
+  на невыбранных полях. Запускает
+  `reportRunner.byReportCode("claim-letter").addParam("claim", claim).run()`,
+  берёт `getContent()`/`getDocumentName()`. Имя файла = имя из отчёта; если
+  такое имя уже занято в WebDAV — запрос `select d.name from
+  webdav_WebdavDocument d where d.name = :name` (проверяем по всей коллекции,
+  а не только по файлам претензии, потому что уникальность имени документа
+  нужна именно там) — вставляет ` (2)`, ` (3)`… перед расширением, пока имя
+  не станет свободным. `fileStorage.saveStream(name, content)` -> `FileRef`,
+  `webdavDocumentsManagementService.createVersioningDocumentByFileRef(fileRef)`
+  -> `WebdavDocument`, затем `dataManager.save` нового `TechClaimFile`
+  (`techClaim`, `name`, `webdavDocument`). Возвращает сохранённый файл.
+  Несохранённую претензию (`id == null`) не обрабатывает — своё исключение.
+
+| `view/techclaim/tech-claim-detail-view.xml` | изменить
+| В `filesButtonsPanel` добавить `<button id="generateLetterButton"
+  text="msg://generateLetterButton"/>` перед кнопками грида.
+
+| `view/techclaim/TechClaimDetailView.java` | изменить
+| `@Subscribe("generateLetterButton")` -> клик: если `getEditedEntity().getId()
+  == null` — уведомление «Сначала сохраните претензию»; иначе вызов сервиса,
+  `filesDc.getMutableItems().add(file)` (без перезагрузки `techClaimDl`, чтобы
+  не потерять правки формы) и уведомление с именем файла. Ошибку показываем
+  уведомлением, карточку не ломаем.
+
+| `security/DirectorateRole.java`, `security/DepotEmployeeRole.java` | изменить
+| В существующий метод `techClaimCard` добавить
+  `@UiComponentPolicy(viewClass = TechClaimDetailView.class,
+  componentIds = "generateLetterButton", action = UiComponentPolicyAction.VISIBLE,
+  effect = UiComponentPolicyEffect.DENY)`. Прочие политики роли не трогаем;
+  у юриста и `admin` (`FullAccessRole`) кнопка видна.
+
+| `messages_ru.properties` | изменить
+| `...TechClaimDetailView.generateLetterButton=Сформировать письмо`,
+  `.generateLetterSuccess=Письмо сформировано: {0}`,
+  `.generateLetterNotSaved=Сначала сохраните претензию`.
+
+| `application.properties` | изменить
+| Добавить `jmix.reports.multilineStringsProcessingEnabled=true` (имя свойства
+  по документации Reports 3.1, `reports/configuration.html`) — чтобы переносы
+  строк в многострочном описании попадали в DOCX как переносы. Шаблон не
+  меняем.
+
+| `claimletter/ClaimLetterTest.java` | создать
+| См. §3.
+|===
+
+Отвергнуто: проверка ролей в коде контроллера — в проекте для этого уже есть
+UI-политики (`uiconstraints`).
+
+== 3. Тест
+
+`ClaimLetterTest` (`@SpringBootTest`, профиль `test`, без `@UiTest`):
+
+* Отчёт: на подготовленной претензии (ремонты существующие, контрагент с ИНН,
+  сумма `1234.56`, даты, описание) `reportRunner.byReportCode("claim-letter")
+  .addParam("claim", claim).run()` даёт DOCX (`PK` в начале); текст собираем из
+  `word/document.xml`, склеивая `<w:t>`, и находим номер, ИНН, вагон, оба номера
+  ремонтов, имена депо, даты `dd.MM.yyyy`, `1234,56`, описание и сегодняшнюю
+  дату. Пустые поля (нет ИНН/суммы) дают пустую строку, не `null`.
+* Сервис под `lawyer`: два вызова `generateLetter` для одной претензии дают два
+  `TechClaimFile` с разными `webdavDocument`, имена различаются (`… (2).docx`),
+  у каждого документа одна версия (через сервис версий WebDAV), у первого файла
+  имя и документ после второго вызова не изменились.
+* Имена документов WebDAV не конфликтуют между претензиями: письма двух разных
+  претензий и повторное письмо одной претензии дают три `WebdavDocument` с
+  попарно разными `name` и `uri`; при совпадении исходного имени отчёта сервис
+  добавляет ` (2)`, ` (3)`…; версии всех трёх документов на месте.
+* Кнопка: `UiComponentPolicyContext("wr_TechClaim.detail", "generateLetterButton")`
+  + `AccessManager` под `systemAuthenticator`: `lawyer`, `admin` — видна,
+  `director`, `depot1` — скрыта.
+
+Gate 3 покрывает само открытие письма в LibreOffice — автотестом не дублируем.
+
+== 4. Критерии приёмки
+
+* FR-1: у юриста и администратора в карточке претензии есть кнопка
+  «Сформировать письмо»; у дирекции и сотрудника депо её нет.
+* FR-2: нажатие создаёт в файлах претензии новый документ WebDAV с содержимым
+  письма по шаблону; файл открывается по ссылке и правится в редакторе,
+  правка даёт версию.
+* FR-3: повторное формирование добавляет ещё один файл с другим именем и
+  документом; прежние файлы и их версии не меняются.
+* FR-4: все поля шаблона заполнены строками, даты `dd.MM.yyyy`, сумма с двумя
+  знаками после запятой; шаблон не изменён.
+* FR-5: прочие экраны, меню и права на бизнес-сущности не изменились; все
+  прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка: кнопка `generateLetterButton` есть в XML и в подписке, политики
+  `VISIBLE DENY` только в двух ролях, `filePath` шаблона совпадает с файлом в
+  resources, все поля шаблона (`${Claim.*}`) присутствуют в делегате.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и `ClaimLetterTest`.
+* Gate 3 (вручную): `lawyer` — сформировать письмо, открыть ссылку в
+  LibreOffice, сохранить, увидеть вторую версию; сформировать повторно — второй
+  файл в таблице, первый не изменился; `director`, `depot1` — кнопки нет;
+  `admin` — как `lawyer`.
+
+== 6. Риски
+
+* Подстановка `${Claim.number}` в `outputNamePattern` — документированный
+  синтаксис поля бэнда, но на 3.1.1 не проверена; если имя придёт с литералом,
+  сервис строит имя сам: «Письмо-претензия <номер>.docx» (вид тот же), тест на
+  имя это поймает.
+* `createVersioningDocumentByFileRef` работает правами пользователя через
+  `DataManager`: у `lawyer` и `admin` прав на `WebdavDocument` достаточно
+  (`webdav-minimal`/`*`), у остальных кнопки нет; при отказе на Gate 2 идём в
+  MCP `jmix-docs`.
+* `FileRef` после создания документа не удаляем: версия WebDAV может ссылаться
+  на него; временных файлов не плодим сверх одного на документ.
+* Письмо строится по сохранённым данным претензии, несохранённые правки формы в
+  него не попадают — так и задумано.
+* Генерация не в одной транзакции с сохранением файла: при ошибке после
+  создания документа в WebDAV останется документ без `TechClaimFile`; чистим
+  вручную, автоматической уборки в задаче нет.
+* DOCX-форматтер не поддерживает форматы ячеек — поэтому все значения уже
+  строки. Переносы строк в описании включаются свойством
+  `jmix.reports.multilineStringsProcessingEnabled=true` в
+  `application.properties`; шаблон при этом не меняется.
+* Имя документа WebDAV может конфликтовать не только внутри претензии, но и с
+  любым документом коллекции: суффикс ` (N)` подбирается по всей таблице
+  `webdav_WebdavDocument` (см. §2), это проверяет тест из §3.

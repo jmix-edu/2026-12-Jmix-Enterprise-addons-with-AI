@@ -3,6 +3,10 @@ package com.company.wagonrepair.security;
 import com.company.wagonrepair.entity.*;
 import com.company.wagonrepair.view.techclaim.TechClaimDetailView;
 import io.jmix.security.model.EntityAttributePolicyAction;
+import io.jmix.reports.entity.Report;
+import io.jmix.reports.entity.ReportExecution;
+import io.jmix.reports.entity.ReportGroup;
+import io.jmix.reports.entity.ReportTemplate;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.role.annotation.EntityAttributePolicy;
 import io.jmix.security.role.annotation.EntityPolicy;
@@ -54,6 +58,17 @@ public interface LawyerRole extends WebdavMinimalRole, AiToolsChatUserRole {
     @EntityAttributePolicy(entityClass = Wagon.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = Wagon.class, actions = EntityPolicyAction.READ)
     void dictionaries();
+
+    // Письмо-претензия: ReportRunner ищет отчёт правами пользователя. Те же права, что у
+    // роли report-run дополнения, но без пункта меню «Отчёты»
+    @EntityAttributePolicy(entityClass = Report.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Report.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = ReportGroup.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = ReportGroup.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = ReportTemplate.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = ReportTemplate.class, actions = EntityPolicyAction.READ)
+    @EntityPolicy(entityClass = ReportExecution.class, actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
+    void claimLetterReport();
 
     @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "filesDataGrid.removeAction",
             action = UiComponentPolicyAction.ENABLED, effect = UiComponentPolicyEffect.DENY)

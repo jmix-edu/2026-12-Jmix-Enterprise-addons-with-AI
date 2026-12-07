@@ -59,6 +59,7 @@
         </formLayout>
         <h4 text="msg://com.company.wagonrepair.entity/TechClaim.files"/>
         <hbox id="filesButtonsPanel" wrap="true" width="100%">
+            <button id="generateLetterButton" text="msg://TechClaimDetailView.generateLetterButton"/>
             <button action="filesDataGrid.createAction"/>
             <button action="filesDataGrid.editAction"/>
             <button action="filesDataGrid.removeAction"/>

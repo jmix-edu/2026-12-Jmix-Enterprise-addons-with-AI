@@ -59,6 +59,8 @@ public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole 
             action = UiComponentPolicyAction.ENABLED, effect = UiComponentPolicyEffect.DENY)
     @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "stageDeadlineField",
             action = UiComponentPolicyAction.ENABLED, effect = UiComponentPolicyEffect.DENY)
+    @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "generateLetterButton",
+            action = UiComponentPolicyAction.VISIBLE, effect = UiComponentPolicyEffect.DENY)
     void techClaimCard();
 
     @MenuPolicy(menuIds = {"wr_RepairClaim.list", "wr_RepairClaim.board", "wr_RepairClaim.waitingMap", "wr_Repair.list", "wr_DocumentPacket.list", "wr_DocumentPacket.board", "wr_TechClaim.list",

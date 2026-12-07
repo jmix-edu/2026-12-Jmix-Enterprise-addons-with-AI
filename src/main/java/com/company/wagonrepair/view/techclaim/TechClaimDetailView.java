@@ -2,7 +2,9 @@ package com.company.wagonrepair.view.techclaim;
 
 import com.company.wagonrepair.entity.TechClaim;
 import com.company.wagonrepair.entity.TechClaimFile;
+import com.company.wagonrepair.service.ClaimLetterService;
 import com.company.wagonrepair.view.main.MainView;
+import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -11,7 +13,10 @@ import com.vaadin.flow.router.Route;
 import io.jmix.core.AccessManager;
 import io.jmix.core.Metadata;
 import io.jmix.core.accesscontext.CrudEntityContext;
+import io.jmix.flowui.Notifications;
 import io.jmix.flowui.UiComponents;
+import io.jmix.flowui.kit.component.button.JmixButton;
+import io.jmix.flowui.model.CollectionContainer;
 import io.jmix.flowui.view.*;
 import io.jmix.webdav.entity.WebdavDocument;
 import io.jmix.webdavflowui.component.WebdavDocumentLink;
@@ -30,6 +35,15 @@ public class TechClaimDetailView extends StandardDetailView<TechClaim> {
     private AccessManager accessManager;
     @Autowired
     private Metadata metadata;
+    @Autowired
+    private ClaimLetterService claimLetterService;
+    @Autowired
+    private Notifications notifications;
+
+    @ViewComponent
+    private MessageBundle messageBundle;
+    @ViewComponent
+    private CollectionContainer<TechClaimFile> filesDc;
 
     // Ссылка WebDAV перечитывает документ правами пользователя: без права чтения документов
     // WebDAV (роль депо) она падает с NoResultException, поэтому таким пользователям - только имя.
@@ -50,5 +64,25 @@ public class TechClaimDetailView extends StandardDetailView<TechClaim> {
             link.setWebdavDocument(webdavDocument);
             return link;
         });
+    }
+
+    @Subscribe(id = "generateLetterButton", subject = "clickListener")
+    public void onGenerateLetterButtonClick(final ClickEvent<JmixButton> event) {
+        if (getEditedEntity().getId() == null) {
+            notifications.create(messageBundle.getMessage("TechClaimDetailView.generateLetterNotSaved"))
+                    .withType(Notifications.Type.WARNING)
+                    .show();
+            return;
+        }
+        try {
+            TechClaimFile file = claimLetterService.generateLetter(getEditedEntity());
+            filesDc.getMutableItems().add(file);
+            notifications.create(messageBundle.formatMessage("TechClaimDetailView.generateLetterSuccess", file.getName()))
+                    .show();
+        } catch (RuntimeException e) {
+            notifications.create(e.getMessage())
+                    .withType(Notifications.Type.ERROR)
+                    .show();
+        }
     }
 }
