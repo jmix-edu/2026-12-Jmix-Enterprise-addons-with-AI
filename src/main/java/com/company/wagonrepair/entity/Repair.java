@@ -4,12 +4,18 @@ import com.company.wagonrepair.entity.validation.ValidRepairDates;
 import io.jmix.core.DeletePolicy;
 import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.entity.annotation.OnDeleteInverse;
+import io.jmix.core.metamodel.annotation.DependsOnProperties;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
+import io.jmix.core.metamodel.annotation.JmixProperty;
 import io.jmix.core.validation.group.UiCrossFieldChecks;
+import io.jmix.maps.utils.GeometryUtils;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.groups.Default;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.LineString;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -148,5 +154,26 @@ public class Repair {
 
     public void setCost(final BigDecimal cost) {
         this.cost = cost;
+    }
+
+    /**
+     * Линия порожнего пробега для карты: от станции отцепки заявки до депо
+     * ремонта. Нет заявки или координат — null.
+     */
+    @JmixProperty
+    @DependsOnProperties({"repairClaim", "depot"})
+    public LineString getEmptyRunLine() {
+        if (repairClaim == null || depot == null) {
+            return null;
+        }
+        Station station = repairClaim.getDetachmentStation();
+        if (station == null || station.getLatitude() == null || station.getLongitude() == null
+                || depot.getLatitude() == null || depot.getLongitude() == null) {
+            return null;
+        }
+        return GeometryUtils.getGeometryFactory().createLineString(new Coordinate[]{
+                new Coordinate(station.getLongitude(), station.getLatitude()),
+                new Coordinate(depot.getLongitude(), depot.getLatitude())
+        });
     }
 }

@@ -1,0 +1,138 @@
+= D4-02. Экран «Порожний пробег»
+:status: approved
+:date: 2026-12-04
+:author: Koda
+:day: d4
+
+== 1. Цель
+
+Новый экран `wr_Repair.emptyRun`: на выбранную дату (поле даты над картой, по
+умолчанию сегодня) на карте линиями показаны ремонты, бывшие в работе в этот
+день (`startDate <= date` и `endDate` пустая или `>= date`), — линия от станции
+отцепки заявки до депо ремонта. Депо не ближайшее к станции отцепки по прямой —
+линия красная, иначе синяя. Смена даты перерисовывает линии. Подложка
+(`wr.map.tile-url`, по умолчанию OSM) и начальный вид — как на «Карте депо».
+Пункт меню — в «Справочниках» сразу после «Карты депо», доступ — дирекции.
+Существующие экраны, схема БД и права по сущностям не меняются.
+
+== 2. Решение
+
+[cols="2,1,5",options="header"]
+|===
+| Файл | Действие | Содержание
+
+| `entity/Repair.java` | изменить
+| Вычисляемое свойство без колонки: `@JmixProperty
+  @DependsOnProperties({"repairClaim", "depot"})` `getEmptyRunLine()` ->
+  `LineString` из двух точек (`GeometryUtils.getGeometryFactory()
+  .createLineString`): станция отцепки `repairClaim.detachmentStation`
+  (долгота, широта), затем депо (долгота, широта). Нет заявки или координат —
+  `null`. Миграция не нужна.
+
+| `view/repair/EmptyRunRoute.java` | создать
+| Чистый помощник без Jmix: `isNearestDepot(Station station, Depot depot,
+  List<Depot> depots)` — сравнивает квадраты расстояний в градусах с
+  `cos(latitude)` (то же приближение, что в `DemoDataInitializer`). Депо без
+  координат в кандидаты не входят; при равенстве минимума ближайшими считаются
+  все такие депо. Нет координат станции/депо — `false` (линии всё равно нет).
+
+| `view/repair/empty-run-view.xml` | создать
+| `xmlns:maps`. `repairsDc` по `wr_Repair`, план: `emptyRunLine`, `depot`
+  (координаты), `repairClaim` с `detachmentStation` (координаты); loader
+  `repairsDl` с параметром `date`: `where e.startDate <= :date and (e.endDate
+  is null or e.endDate >= :date) order by e.number`. Второй контейнер
+  `depotsDc` по `wr_Depot` только с координатами — кандидаты «ближайшего».
+  Разметка: `vbox` -> `datePicker id="datePicker" datatype="localDate"
+  label="msg://EmptyRunView.date"` и `maps:geoMap id="map"` с
+  `mapView centerX="37.6" centerY="56.5" zoom="6"`, слоями `maps:tile
+  id="tileLayer"` + `maps:osmSource` и `maps:vector id="routeLayer"` +
+  `maps:dataVectorSource id="routeSource" dataContainer="repairsDc"
+  property="emptyRunLine"`. Фасет `dataLoadCoordinator` не подключаем: авто
+  загрузка `repairsDl` ушла бы без `:date`; оба загрузчика грузит контроллер в
+  `InitEvent` после установки параметра.
+
+| `view/repair/EmptyRunView.java` | создать
+| `@Route("repairs/empty-run")`, id `wr_Repair.emptyRun`, `StandardView`.
+  `@ViewComponent`: `TypedDatePicker<LocalDate> datePicker`, `CollectionLoader
+  <Repair> repairsDl`, `CollectionLoader<Depot> depotsDl`, `CollectionContainer
+  <Repair> repairsDc`, `CollectionContainer<Depot> depotsDc`,
+  `"map.tileLayer"` -> `TileLayer`, `"map.routeLayer.routeSource"` ->
+  `DataVectorSource<Repair>`. `InitEvent`: `tileUrl` как в `DepotMapView`
+  (`XyzSource` при непустом `wr.map.tile-url`), `depotsDl.load()`,
+  `repairsDl.setParameter("date", LocalDate.now())` **до**
+  `datePicker.setValue(LocalDate.now())`, затем `repairsDl.load()` (если
+  программная установка значения сама вызовет смену значения, второй `load`
+  безвреден). `@Subscribe("datePicker")` -> `applyDate(event.getValue())`;
+  `applyDate(LocalDate)` (package-private, точка входа теста): непустая дата ->
+  `setParameter("date", ...)` + `load()`; `null` ->
+  `repairsDc.getMutableItems().clear()`. `routeSource.setStyleProvider(repair ->
+  new Style().withStroke(new Stroke().withWidth(3d).withColor(
+  routeColor(repair))))`; `routeColor(Repair)` (package-private):
+  `DETOUR_COLOR`, если `EmptyRunRoute.isNearestDepot(repair.getRepairClaim()
+  .getDetachmentStation(), repair.getDepot(), depotsDc.getItems())` вернул
+  `false`, иначе `NEAREST_COLOR`. Константы `NEAREST_COLOR = "#1e78dc"`,
+  `DETOUR_COLOR = "#d32020"`.
+
+| `menu.xml` | изменить
+| В `dictionaries` сразу после `wr_Depot.map` — пункт `wr_Repair.emptyRun`.
+
+| `security/DirectorateRole` | изменить
+| `"wr_Repair.emptyRun"` в `@MenuPolicy` и `@ViewPolicy`. Чтение `Repair`,
+  `RepairClaim`, `Depot`, `Station` у дирекции уже есть. `DepotEmployeeRole` и
+  `LawyerRole` не трогаем, `FullAccessRole` (`"*"`) видит экран и так.
+
+| `messages_ru.properties` | изменить
+| `...view.repair/EmptyRunView.title=Порожний пробег`,
+  `...view.repair/EmptyRunView.date=Дата`.
+|===
+
+Отвергнуто: отдельный сервис для «ближайшего депо» — расчёт идёт по уже
+загруженному списку депо, сервис добавил бы второй запрос.
+
+== 3. Тест
+
+`EmptyRunTest` (`@UiTest` + `TabbedModeTestAssistConfiguration`, профиль `test`,
+`admin`): `getEmptyRunLine()` даёт `LineString` из двух точек — станция отцепки,
+затем депо (долгота/широта), без координат депо — `null`; срез в контейнере
+совпадает с `count` по тому же условию (ремонты с `endDate` раньше даты и с
+`startDate` позже даты не попадают); `applyDate(другая дата)` перезагружает
+контейнер (число элементов = ожидаемому за эту дату); `routeSource` содержит
+ровно ремонты с непустой `emptyRunLine`; `routeColor` даёт `DETOUR_COLOR`, когда
+`isNearestDepot` вернул `false`, и `NEAREST_COLOR` иначе; `getStyleProvider()` не
+`null`; `isNearestDepot` на трёх депо (два на равном расстоянии, третье дальше)
+даёт `true/true/false`; `getCenter()` карты — 37.6/56.5, zoom 6 сверяется
+механически по дескриптору; `wr_Repair.emptyRun` есть в политиках
+`DirectorateRole` и отсутствует у `DepotEmployeeRole` и `LawyerRole`.
+
+== 4. Критерии приёмки
+
+* FR-1: экран открывается из «Справочники» -> «Порожний пробег», дата по
+  умолчанию — сегодня.
+* FR-2: линии только по ремонтам, бывшим в работе в выбранный день; линия идёт
+  от станции отцепки к депо ремонта.
+* FR-3: депо не ближайшее к станции отцепки по прямой — линия красная, иначе
+  синяя; без координат станции или депо линии нет.
+* FR-4: смена даты перерисовывает линии.
+* FR-5: подложка по умолчанию OSM, при непустом `wr.map.tile-url` — по шаблону;
+  начальный вид как на «Карте депо».
+* FR-6: экран и пункт меню доступны только `DirectorateRole` и `admin`.
+* FR-7: прежние экраны, роли и схема БД не изменились, все прежние тесты зелёные.
+
+== 5. Гейты
+
+* Gate 1: `compileJava` + Jmix-aware инспекция изменённых файлов; механическая
+  сверка дескриптора (`xmlns:maps`, `datePicker`, `geoMap`+`mapView`,
+  `tile`+`osmSource`, `vector`+`dataVectorSource property="emptyRunLine"`,
+  параметр `:date`) и путей `@ViewComponent`.
+* Gate 2: `./gradlew clean test` — зелёные все прежние тесты и `EmptyRunTest`.
+* Gate 3 (вручную, `admin/admin`): на сегодняшнюю дату линии есть, красные
+  совпадают с «не тем» депо из демо-данных, смена даты меняет картинку, с
+  непустым `wr.map.tile-url` подложка меняется; у `depot1` пункта меню нет.
+
+== 6. Риски
+
+* На срез приходится порядка сотни ремонтов, депо — около десяти: «ближайшее»
+  считается в стиле по уже загруженному `depotsDc`, N+1 не возникает.
+* Квадрат расстояния в градусах с `cos(latitude)` — приближение генератора
+  демо-данных; для «ближайшего» этого достаточно, геодезию не берём.
+* Тайлы OSM требуют сети в браузере: без сети подложка пустая, линии видны.

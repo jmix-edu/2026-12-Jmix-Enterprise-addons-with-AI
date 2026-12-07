@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://EmptyRunView.title">
+    <data>
+        <collection id="repairsDc"
+                    class="com.company.wagonrepair.entity.Repair">
+            <fetchPlan extends="_base">
+                <property name="emptyRunLine"/>
+                <property name="depot" fetchPlan="_base"/>
+                <property name="repairClaim" fetchPlan="_base">
+                    <property name="detachmentStation" fetchPlan="_base"/>
+                </property>
+            </fetchPlan>
+            <loader id="repairsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Repair e
+                             where e.startDate <= :date and (e.endDate is null or e.endDate >= :date)
+                             order by e.number]]>
+                </query>
+            </loader>
+        </collection>
+        <collection id="depotsDc"
+                    class="com.company.wagonrepair.entity.Depot">
+            <fetchPlan extends="_base"/>
+            <loader id="depotsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Depot e
+                             where e.latitude is not null and e.longitude is not null
+                             order by e.name]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <layout>
+        <vbox id="emptyRunBox" width="100%" height="100%">
+            <datePicker id="datePicker"
+                        datatype="localDate"
+                        label="msg://EmptyRunView.date"/>
+            <maps:geoMap id="map"
+                         width="100%"
+                         height="100%"
+                         minHeight="25em">
+                <maps:mapView centerX="37.6" centerY="56.5" zoom="6"/>
+                <maps:layers>
+                    <maps:tile id="tileLayer">
+                        <maps:osmSource/>
+                    </maps:tile>
+                    <maps:vector id="routeLayer">
+                        <maps:dataVectorSource id="routeSource"
+                                               dataContainer="repairsDc"
+                                               property="emptyRunLine"/>
+                    </maps:vector>
+                </maps:layers>
+            </maps:geoMap>
+        </vbox>
+    </layout>
+</view>
