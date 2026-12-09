@@ -12,24 +12,32 @@
             </fetchPlan>
             <loader id="claimsDl">
                 <query>
-                    <![CDATA[select e from wr_RepairClaim e]]>
+                    <![CDATA[select e from wr_RepairClaim e
+                    where e.status in :openStatuses or e.detachmentDate >= :closedSince
+                    order by e.detachmentDate]]>
                 </query>
             </loader>
         </collection>
     </data>
-    <facets>
-        <dataLoadCoordinator auto="true"/>
-    </facets>
     <layout>
+        <span id="boardHint" text="msg://boardHint" classNames="text-secondary text-s"/>
+        <scroller id="boardScroller" width="100%" height="100%">
         <kanban:kanban id="claimsKanban"
                        dataContainer="claimsDc"
                        width="100%"
-                       height="100%"
-                       taskPriorityVisible="false">
+                       taskPriorityVisible="false"
+                       taskTagsVisible="true"
+                       columnSummaryEnabled="true"
+                       collapsible="true"
+                       taskColorEntireSurfaceEnabled="false">
             <kanban:propertiesMapping id="id"
                                       status="status"
-                                      text="number"/>
+                                      text="number"
+                                      tags="boardTags"
+                                      color="boardColor"
+                                      swimlane="boardLane"/>
             <kanban:columns columnsEnum="com.company.wagonrepair.entity.RepairClaimStatus"/>
         </kanban:kanban>
+        </scroller>
     </layout>
 </view>

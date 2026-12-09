@@ -12,6 +12,8 @@ import io.jmix.core.DataManager;
 import io.jmix.flowui.model.CollectionContainer;
 import io.jmix.flowui.model.CollectionLoader;
 import io.jmix.flowui.view.ViewControllerUtils;
+import io.jmix.kanbanflowui.component.Kanban;
+import io.jmix.kanbanflowui.kit.component.KanbanSwimlane;
 import io.jmix.tabbedmode.ViewBuilders;
 import io.jmix.tabbedmode.testassist.TabbedModeTestAssistConfiguration;
 import io.jmix.tabbedmode.testassist.UiTest;
@@ -23,12 +25,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Доска заявок: экран открывается с данными, допустимый перенос карточки
+ * Доска заявок: экран открывается с данными и дорожками по депо, допустимый перенос карточки
  * сохраняется в БД, недопустимый — возвращает карточку в прежнюю колонку.
  */
 @UiTest
@@ -53,6 +56,20 @@ public class RepairClaimBoardTest {
 
         CollectionContainer<RepairClaim> claimsDc = claimsDc(view);
         assertThat(claimsDc.getItems()).isNotEmpty();
+
+        // дорожки - депо загруженных заявок, ключ дорожки - код депо
+        List<String> expected = claimsDc.getItems().stream()
+                .map(c -> c.getDepot().getCode())
+                .distinct()
+                .sorted()
+                .toList();
+        List<String> lanes = ((Kanban<?>) kanban).getSwimlanes().stream()
+                .map(KanbanSwimlane::getDataField)
+                .sorted()
+                .toList();
+        assertThat(lanes).isEqualTo(expected);
+        assertThat(claimsDc.getItems())
+                .allSatisfy(c -> assertThat(c.getBoardLane()).isEqualTo(c.getDepot().getCode()));
     }
 
     @Test

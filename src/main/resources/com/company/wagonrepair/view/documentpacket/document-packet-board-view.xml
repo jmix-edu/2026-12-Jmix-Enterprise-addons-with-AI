@@ -5,29 +5,52 @@
     <data readOnly="true">
         <collection id="packetsDc"
                     class="com.company.wagonrepair.entity.DocumentPacket">
-            <fetchPlan extends="_base"/>
+            <fetchPlan extends="_base">
+                <property name="repair" fetchPlan="_base">
+                    <property name="depot" fetchPlan="_base"/>
+                </property>
+            </fetchPlan>
             <loader id="packetsDl" readOnly="true">
                 <query>
-                    <![CDATA[select e from wr_DocumentPacket e]]>
+                    <![CDATA[select e from wr_DocumentPacket e
+                    where e.status in :activeStatuses or e.statusDate >= :closedSince
+                    order by e.statusDate desc]]>
                 </query>
             </loader>
         </collection>
     </data>
-    <facets>
-        <dataLoadCoordinator auto="true"/>
-    </facets>
     <layout>
+        <span id="boardHint" text="msg://boardHint" classNames="text-secondary text-s"/>
+        <scroller id="boardScroller" width="100%" height="100%">
         <kanban:kanban id="packetsKanban"
                        dataContainer="packetsDc"
                        dragAllowed="false"
                        dropAllowed="false"
                        width="100%"
-                       height="100%"
-                       taskPriorityVisible="false">
+                       taskPriorityVisible="false"
+                       taskTagsVisible="true"
+                       columnSummaryEnabled="true"
+                       collapsible="true"
+                       applyColumnColorToTasks="true">
             <kanban:propertiesMapping id="id"
                                       status="status"
-                                      text="number"/>
-            <kanban:columns columnsEnum="com.company.wagonrepair.entity.PacketStatus"/>
+                                      text="number"
+                                      tags="repair.number"
+                                      swimlane="repair.depot.code"/>
+            <kanban:columns>
+                <kanban:column dataField="CREATED" label="msg://com.company.wagonrepair.entity/PacketStatus.CREATED"
+                               color="#757575"/>
+                <kanban:column dataField="SENT" label="msg://com.company.wagonrepair.entity/PacketStatus.SENT"
+                               color="#1565c0"/>
+                <kanban:column dataField="SIGNED" label="msg://com.company.wagonrepair.entity/PacketStatus.SIGNED"
+                               color="#2e7d32"/>
+                <kanban:column dataField="VIOLATIONS"
+                               label="msg://com.company.wagonrepair.entity/PacketStatus.VIOLATIONS"
+                               color="#ef6c00"/>
+                <kanban:column dataField="REJECTED" label="msg://com.company.wagonrepair.entity/PacketStatus.REJECTED"
+                               color="#c62828"/>
+            </kanban:columns>
         </kanban:kanban>
+        </scroller>
     </layout>
 </view>
