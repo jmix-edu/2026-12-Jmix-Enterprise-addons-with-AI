@@ -8,6 +8,7 @@ import com.company.wagonrepair.entity.Wagon;
 import com.company.wagonrepair.service.RepairClaimRedirectService;
 import com.company.wagonrepair.test_support.AuthenticatedAsAdmin;
 import io.jmix.core.DataManager;
+import io.jmix.core.security.SystemAuthenticator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ public class RepairClaimRedirectTest {
 
     @Autowired
     RepairClaimRedirectService redirectService;
+
+    @Autowired
+    SystemAuthenticator systemAuthenticator;
 
     private UUID claimId;
 
@@ -71,6 +75,13 @@ public class RepairClaimRedirectTest {
 
         assertThat(redirectService.checkRedirect(claim, depots.get(0))).isNotNull();
         assertThat(redirectService.checkRedirect(claim, null)).isNotNull();
+    }
+
+    @Test
+    void onlyUsersWhoMayUpdateClaimsCanRedirect() {
+        assertThat(redirectService.canRedirect()).isTrue();
+        // у дирекции заявки только на чтение
+        assertThat(systemAuthenticator.withUser("director", redirectService::canRedirect)).isFalse();
     }
 
     private List<Depot> depots() {
