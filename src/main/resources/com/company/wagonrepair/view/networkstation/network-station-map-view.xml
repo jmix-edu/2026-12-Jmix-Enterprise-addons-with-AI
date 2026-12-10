@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://NetworkStationMapView.title">
+    <data>
+        <collection id="stationsDc"
+                    class="com.company.wagonrepair.entity.NetworkStation">
+            <fetchPlan extends="_base">
+                <property name="location"/>
+            </fetchPlan>
+            <loader id="stationsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_NetworkStation e
+                             where e.latitude is not null and e.longitude is not null]]>
+                </query>
+            </loader>
+        </collection>
+        <collection id="claimsDc"
+                    class="com.company.wagonrepair.entity.RepairClaim">
+            <fetchPlan extends="_instance_name">
+                <property name="detachmentStation" fetchPlan="_base">
+                    <property name="location"/>
+                </property>
+            </fetchPlan>
+            <loader id="claimsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_RepairClaim e
+                             where e.detachmentStation.latitude is not null]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <hbox id="toolbar" alignItems="BASELINE" width="100%">
+            <radioButtonGroup id="modeGroup"/>
+            <span id="stationsInfo" classNames="text-secondary text-s"/>
+        </hbox>
+        <maps:geoMap id="map"
+                     width="100%"
+                     height="100%"
+                     minHeight="25em">
+            <maps:mapView centerX="65" centerY="58" zoom="3.5"/>
+            <maps:layers>
+                <maps:tile id="tileLayer">
+                    <maps:osmSource/>
+                </maps:tile>
+                <maps:vector id="clusterLayer">
+                    <maps:cluster id="clusterSource" distance="40" minDistance="10">
+                        <maps:dataVectorSource id="stationSource"
+                                               dataContainer="stationsDc"
+                                               property="location"/>
+                    </maps:cluster>
+                </maps:vector>
+                <maps:heatmap id="stationHeatmapLayer" visible="false" radius="4" blur="8">
+                    <maps:heatmapDataVectorSource id="stationHeatmapSource"
+                                                  dataContainer="stationsDc"
+                                                  property="location"/>
+                </maps:heatmap>
+                <maps:heatmap id="claimHeatmapLayer" visible="false" radius="14" blur="16">
+                    <maps:heatmapDataVectorSource id="claimHeatmapSource"
+                                                  dataContainer="claimsDc"
+                                                  property="detachmentStation.location"/>
+                </maps:heatmap>
+            </maps:layers>
+        </maps:geoMap>
+    </layout>
+</view>
