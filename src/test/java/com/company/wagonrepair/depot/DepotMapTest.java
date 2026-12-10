@@ -1,7 +1,9 @@
 package com.company.wagonrepair.depot;
 
 import com.company.wagonrepair.WagonRepairApplication;
+import com.company.wagonrepair.entity.ClaimMarker;
 import com.company.wagonrepair.entity.Depot;
+import org.locationtech.jts.geom.Coordinate;
 import com.company.wagonrepair.service.DepotMapService;
 import com.company.wagonrepair.view.depot.DepotMapView;
 import com.company.wagonrepair.view.depot.DepotMarkerScale;
@@ -67,6 +69,37 @@ public class DepotMapTest {
         assertThat(depotSource.getStyleProvider()).isNotNull();
         Style style = depotSource.getStyleProvider().apply(depotsDc.getItems().getFirst());
         assertThat(style).isNotNull();
+    }
+
+    @Test
+    void claimMarkersAreRedirectableClaims() {
+        DepotMapView view = openMap();
+
+        @SuppressWarnings("unchecked")
+        CollectionContainer<ClaimMarker> markersDc = (CollectionContainer<ClaimMarker>)
+                ViewControllerUtils.getViewData(view).getContainer("claimMarkersDc");
+        long expected = dataManager.loadValue("select count(e) from wr_RepairClaim e"
+                        + " where e.status in ('NEW', 'ACCEPTED')"
+                        + " and e.detachmentStation.latitude is not null", Long.class)
+                .one();
+        assertThat(markersDc.getItems()).hasSize((int) expected);
+        assertThat(markersDc.getItems()).allSatisfy(m -> {
+            assertThat(m.getLocation()).isNotNull();
+            assertThat(m.getDepotId()).isNotNull();
+        });
+    }
+
+    @Test
+    void dropPointFindsDepotZone() {
+        DepotMapView view = openMap();
+
+        // точка депо лежит в его собственной зоне
+        for (Depot depot : depotsDc(view).getItems()) {
+            assertThat(view.depotsAt(new Coordinate(depot.getLongitude(), depot.getLatitude())))
+                    .contains(depot);
+        }
+        // середина Белого моря - вне всех зон
+        assertThat(view.depotsAt(new Coordinate(37.0, 65.5))).isEmpty();
     }
 
     @Test

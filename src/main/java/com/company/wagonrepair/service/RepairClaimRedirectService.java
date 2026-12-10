@@ -7,6 +7,10 @@ import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.Id;
 import io.jmix.core.Messages;
+import io.jmix.core.Metadata;
+import io.jmix.core.metamodel.model.MetaClass;
+import io.jmix.security.constraint.PolicyStore;
+import io.jmix.security.constraint.SecureOperations;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -26,10 +30,28 @@ public class RepairClaimRedirectService {
 
     private final DataManager dataManager;
     private final Messages messages;
+    private final Metadata metadata;
+    private final SecureOperations secureOperations;
+    private final PolicyStore policyStore;
 
-    public RepairClaimRedirectService(DataManager dataManager, Messages messages) {
+    public RepairClaimRedirectService(DataManager dataManager, Messages messages, Metadata metadata,
+                                      SecureOperations secureOperations, PolicyStore policyStore) {
         this.dataManager = dataManager;
         this.messages = messages;
+        this.metadata = metadata;
+        this.secureOperations = secureOperations;
+        this.policyStore = policyStore;
+    }
+
+    /**
+     * Может ли текущий пользователь менять депо у заявки. Доска и карта по этому решают,
+     * включать ли перетаскивание: у дирекции заявки только на чтение.
+     */
+    public boolean canRedirect() {
+        MetaClass metaClass = metadata.getClass(RepairClaim.class);
+        return secureOperations.isEntityUpdatePermitted(metaClass, policyStore)
+                && secureOperations.isEntityAttrUpdatePermitted(
+                metaClass.getPropertyPath("depot"), policyStore);
     }
 
     /**

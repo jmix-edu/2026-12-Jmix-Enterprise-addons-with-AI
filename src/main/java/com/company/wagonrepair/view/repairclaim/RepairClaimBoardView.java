@@ -117,11 +117,13 @@ public class RepairClaimBoardView extends StandardView {
         claimsKanban.addTaskClickListener(this::onTaskClick);
         claimsKanban.addDragEndListener(this::onDragEnd);
 
-        claimsKanban.getElement().executeJs(LANE_DROP_JS);
-        claimsKanban.getElement().addEventListener("wr-lane-drop", this::onLaneDrop)
-                .addEventData("event.detail.id")
-                .addEventData("event.detail.toLane")
-                .addEventData("event.detail.columnChanged");
+        if (redirectService.canRedirect()) {
+            claimsKanban.getElement().executeJs(LANE_DROP_JS);
+            claimsKanban.getElement().addEventListener("wr-lane-drop", this::onLaneDrop)
+                    .addEventData("event.detail.id")
+                    .addEventData("event.detail.toLane")
+                    .addEventData("event.detail.columnChanged");
+        }
     }
 
     /**
