@@ -52,6 +52,12 @@ public class Station {
     @Column(name = "LONGITUDE")
     private Double longitude;
 
+    /**
+     * Коды выполняемых операций из тарифного руководства («§ 3», «Б», «О»...), как в исходном списке.
+     */
+    @Column(name = "OPERATIONS", length = 100)
+    private String operations;
+
     public UUID getId() {
         return id;
     }
@@ -66,6 +72,14 @@ public class Station {
 
     public void setVersion(final Integer version) {
         this.version = version;
+    }
+
+    public String getOperations() {
+        return operations;
+    }
+
+    public void setOperations(final String operations) {
+        this.operations = operations;
     }
 
     public String getName() {

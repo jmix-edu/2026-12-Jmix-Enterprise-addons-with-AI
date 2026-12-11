@@ -11,7 +11,7 @@
             </fetchPlan>
             <loader id="stationsDl" readOnly="true">
                 <query>
-                    <![CDATA[select e from wr_Station e]]>
+                    <![CDATA[select e from wr_Station e order by e.name]]>
                 </query>
             </loader>
         </collection>
@@ -56,6 +56,7 @@
                 <column property="name"/>
                 <column property="code"/>
                 <column property="railway"/>
+                <column property="operations"/>
                 <column property="latitude"/>
                 <column property="longitude"/>
             </columns>

@@ -50,22 +50,41 @@
                     </columns>
                 </dataGrid>
             </vbox>
-            <maps:geoMap id="map"
-                         width="100%"
-                         height="100%"
-                         minHeight="25em">
-                <maps:mapView centerX="37.6" centerY="56.5" zoom="6"/>
-                <maps:layers>
-                    <maps:tile id="tileLayer">
-                        <maps:osmSource/>
-                    </maps:tile>
-                    <maps:vector id="claimLayer">
-                        <maps:dataVectorSource id="claimSource"
-                                               dataContainer="claimsDc"
-                                               property="detachmentStation.location"/>
-                    </maps:vector>
-                </maps:layers>
-            </maps:geoMap>
+            <vbox id="mapPanel" width="100%" height="100%" padding="false">
+                <hbox id="mapToolbar" alignItems="CENTER" width="100%" wrap="true">
+                    <radioButtonGroup id="mapModeGroup" classNames="flex-shrink-0"/>
+                </hbox>
+                <maps:geoMap id="map"
+                             width="100%"
+                             height="100%"
+                             minHeight="25em">
+                    <maps:mapView centerX="37.6" centerY="56.5" zoom="6"/>
+                    <maps:layers>
+                        <maps:tile id="tileLayer">
+                            <maps:osmSource/>
+                        </maps:tile>
+                        <!-- точки: щелчок по маркеру выделяет строку таблицы -->
+                        <maps:vector id="claimLayer">
+                            <maps:dataVectorSource id="claimSource"
+                                                   dataContainer="claimsDc"
+                                                   property="detachmentStation.location"/>
+                        </maps:vector>
+                        <!-- кластеры: заявки одной станции лежат в одной точке, кружок показывает их число -->
+                        <maps:vector id="claimClusterLayer" visible="false">
+                            <maps:cluster id="claimClusterSource" distance="30">
+                                <maps:dataVectorSource id="claimClusterPoints"
+                                                       dataContainer="claimsDc"
+                                                       property="detachmentStation.location"/>
+                            </maps:cluster>
+                        </maps:vector>
+                        <maps:heatmap id="claimHeatmapLayer" visible="false" radius="20" blur="30">
+                            <maps:heatmapDataVectorSource id="claimHeatmapSource"
+                                                          dataContainer="claimsDc"
+                                                          property="detachmentStation.location"/>
+                        </maps:heatmap>
+                    </maps:layers>
+                </maps:geoMap>
+            </vbox>
         </split>
     </layout>
 </view>

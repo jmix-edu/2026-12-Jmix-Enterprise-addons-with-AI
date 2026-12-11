@@ -32,6 +32,7 @@
                     <action id="entityClearAction" type="entity_clear"/>
                 </actions>
             </entityPicker>
+            <textField id="operationsField" property="operations"/>
             <textField id="latitudeField" property="latitude"/>
             <textField id="longitudeField" property="longitude"/>
         </formLayout>
