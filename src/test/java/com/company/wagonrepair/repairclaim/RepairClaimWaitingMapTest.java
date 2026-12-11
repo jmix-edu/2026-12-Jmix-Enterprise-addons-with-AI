@@ -13,6 +13,7 @@ import io.jmix.flowui.component.grid.DataGrid;
 import io.jmix.flowui.model.CollectionContainer;
 import io.jmix.flowui.view.ViewControllerUtils;
 import io.jmix.mapsflowui.component.GeoMap;
+import io.jmix.mapsflowui.component.model.layer.HeatmapLayer;
 import io.jmix.mapsflowui.component.model.layer.VectorLayer;
 import io.jmix.mapsflowui.component.model.source.DataVectorSource;
 import io.jmix.securityflowui.role.annotation.MenuPolicy;
@@ -131,6 +132,30 @@ public class RepairClaimWaitingMapTest {
         assertThat(map.getCenter()).isNotNull();
         assertThat(map.getCenter().getX()).isEqualTo(station.getLongitude());
         assertThat(map.getCenter().getY()).isEqualTo(station.getLatitude());
+    }
+
+    @Test
+    void mapModesSwitchLayersAndKeepPointsByDefault() {
+        RepairClaimWaitingMapView view = openMap();
+        GeoMap map = UiTestUtils.getComponent(view, "map");
+
+        // стартовый режим - точки со щелчком по маркеру, как в базовом экране
+        assertThat(visibleLayers(map)).containsExactly("claimLayer");
+
+        view.showMapMode(RepairClaimWaitingMapView.MapMode.CLUSTERS);
+        assertThat(visibleLayers(map)).containsExactly("claimClusterLayer");
+
+        view.showMapMode(RepairClaimWaitingMapView.MapMode.HEATMAP);
+        assertThat(visibleLayers(map)).containsExactly("claimHeatmapLayer");
+        view.setHeatmapRadius(35);
+        HeatmapLayer heatmap = map.getLayerOrNull("claimHeatmapLayer");
+        assertThat(heatmap.getRadius()).isEqualTo(35d);
+    }
+
+    private List<String> visibleLayers(GeoMap map) {
+        return java.util.stream.Stream.of("claimLayer", "claimClusterLayer", "claimHeatmapLayer")
+                .filter(id -> Boolean.TRUE.equals(map.getLayer(id).getVisible()))
+                .toList();
     }
 
     @Test

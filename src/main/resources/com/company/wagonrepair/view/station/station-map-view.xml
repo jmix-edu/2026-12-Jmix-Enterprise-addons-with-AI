@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:c="http://jmix.io/schema/flowui/jpql-condition"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://StationMapView.title">
+    <data>
+        <!-- все станции с координатами: на них строятся кластеры и тепловая карта.
+             Загружается один раз; фильтр по дороге не перезагружает контейнер, а подставляет
+             в слои новый источник (см. StationMapView#showStations) -->
+        <collection id="stationsDc"
+                    class="com.company.wagonrepair.entity.Station">
+            <fetchPlan extends="_instance_name">
+                <property name="location"/>
+            </fetchPlan>
+            <loader id="stationsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Station e
+                             where e.latitude is not null and e.longitude is not null]]>
+                </query>
+            </loader>
+        </collection>
+        <!-- станции в видимой области на крупном масштабе: отдельные кликабельные точки -->
+        <collection id="visibleStationsDc"
+                    class="com.company.wagonrepair.entity.Station">
+            <fetchPlan extends="_base">
+                <property name="location"/>
+                <property name="railway" fetchPlan="_instance_name"/>
+            </fetchPlan>
+            <loader id="visibleStationsDl" readOnly="true" maxResults="1000">
+                <query>
+                    <![CDATA[select e from wr_Station e
+                             where e.latitude between :minLat and :maxLat
+                               and e.longitude between :minLon and :maxLon]]>
+                    <condition>
+                        <c:jpql>
+                            <c:where>e.railway = :railway</c:where>
+                        </c:jpql>
+                    </condition>
+                </query>
+            </loader>
+        </collection>
+        <collection id="railwaysDc"
+                    class="com.company.wagonrepair.entity.Railway">
+            <fetchPlan extends="_base"/>
+            <loader id="railwaysDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_Railway e order by e.name]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator>
+            <refresh loader="railwaysDl">
+                <onViewEvent type="BeforeShow"/>
+            </refresh>
+            <refresh loader="stationsDl">
+                <onViewEvent type="BeforeShow"/>
+            </refresh>
+        </dataLoadCoordinator>
+    </facets>
+    <layout>
+        <hbox id="toolbar" alignItems="CENTER" width="100%" wrap="true">
+            <radioButtonGroup id="modeGroup" classNames="flex-shrink-0"/>
+            <entityComboBox id="railwayFilter"
+                            metaClass="wr_Railway"
+                            itemsContainer="railwaysDc"
+                            placeholder="msg://railwayFilter.placeholder"
+                            width="18em">
+                <actions>
+                    <!-- у entityComboBox сброс значения - действие, clearButtonVisible здесь не работает -->
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityComboBox>
+            <span id="stationsInfo" classNames="text-secondary text-s"/>
+        </hbox>
+        <hbox id="stationCard" visible="false" alignItems="CENTER" width="100%"
+              classNames="bg-contrast-5 rounded-m px-m py-xs">
+            <span id="stationCardText"/>
+            <button id="openStationButton" text="msg://openStation" themeNames="tertiary small"/>
+        </hbox>
+        <maps:geoMap id="map"
+                     width="100%"
+                     height="100%"
+                     minHeight="25em">
+            <maps:mapView centerX="65" centerY="58" zoom="3.5"/>
+            <maps:layers>
+                <maps:tile id="tileLayer">
+                    <maps:osmSource/>
+                </maps:tile>
+                <!-- до масштаба 10 - кластеры; щелчок по кластеру приближает карту к нему -->
+                <maps:vector id="clusterLayer" maxZoom="10">
+                    <maps:cluster id="clusterSource" distance="40" minDistance="10">
+                        <maps:dataVectorSource id="stationSource"
+                                               dataContainer="stationsDc"
+                                               property="location"/>
+                    </maps:cluster>
+                </maps:vector>
+                <!-- с масштаба 10 - отдельные точки, по щелчку карточка станции -->
+                <maps:vector id="visibleStationsLayer" minZoom="10">
+                    <maps:dataVectorSource id="visibleStationsSource"
+                                           dataContainer="visibleStationsDc"
+                                           property="location"/>
+                </maps:vector>
+                <maps:heatmap id="heatmapLayer" visible="false" radius="6" blur="10">
+                    <maps:heatmapDataVectorSource id="heatmapSource"
+                                                  dataContainer="stationsDc"
+                                                  property="location"/>
+                </maps:heatmap>
+            </maps:layers>
+        </maps:geoMap>
+    </layout>
+</view>

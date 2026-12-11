@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -25,7 +26,7 @@ import java.time.OffsetDateTime;
 import java.util.*;
 
 /**
- * Учебные данные: дороги, станции и депо с реальными координатами, вагоны,
+ * Учебные данные: 27 станций из справочника, депо с реальными координатами, вагоны,
  * ремонты за полгода, повторные отцепки и претензии по ним.
  * Заполняет пустую базу при старте; повторный старт ничего не меняет.
  */
@@ -52,13 +53,15 @@ public class DemoDataInitializer {
         this.enabled = enabled;
     }
 
+    @Order(2)
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
         if (!enabled) {
             return;
         }
         systemAuthenticator.runWithSystem(() -> {
-            if (dataManager.load(Railway.class).all().maxResults(1).list().isEmpty()) {
+            // признак пустой базы - депо: дороги и станции к этому моменту уже мог создать справочник
+            if (dataManager.load(Depot.class).all().maxResults(1).list().isEmpty()) {
                 createAll();
             }
         });
@@ -71,57 +74,78 @@ public class DemoDataInitializer {
         LocalDate today = LocalDate.now();
         SaveContext ctx = new SaveContext();
 
-        // --- Дороги и станции
+        // --- Дороги и станции: берутся из справочника станций, если он уже загружен.
+        // На пустой базе без справочника (в тестах) учебные станции создаются здесь.
         Map<String, Railway> railways = new LinkedHashMap<>();
         for (String[] r : new String[][]{
                 {"МСК", "Московская"}, {"ОКТ", "Октябрьская"}, {"СЕВ", "Северная"}, {"ГОР", "Горьковская"}}) {
-            Railway railway = dataManager.create(Railway.class);
-            railway.setCode(r[0]);
-            railway.setName(r[1]);
+            Railway railway = dataManager.load(Railway.class)
+                    .query("select e from wr_Railway e where e.code = :code")
+                    .parameter("code", r[0])
+                    .optional()
+                    .orElseGet(() -> {
+                        Railway created = dataManager.create(Railway.class);
+                        created.setCode(r[0]);
+                        created.setName(r[1]);
+                        ctx.saving(created);
+                        return created;
+                    });
             railways.put(r[0], railway);
-            ctx.saving(railway);
         }
 
         Map<String, Station> stations = new LinkedHashMap<>();
         Object[][] stationData = {
-                // дорога, код ЕСР, название, широта, долгота
-                {"МСК", "190000", "Лихоборы", 55.8476, 37.5532},
-                {"МСК", "190105", "Люблино-Сортировочное", 55.6750, 37.7420},
-                {"МСК", "190210", "Бекасово-Сортировочное", 55.4110, 36.8440},
-                {"МСК", "190315", "Орехово-Зуево", 55.8040, 38.9790},
-                {"МСК", "190420", "Рязань-1", 54.6370, 39.7360},
-                {"МСК", "190525", "Тула-1", 54.1950, 37.6080},
-                {"МСК", "190630", "Узуново", 54.5620, 38.6400},
-                {"МСК", "190735", "Ожерелье", 54.7930, 38.2710},
-                {"ОКТ", "030000", "Санкт-Петербург-Сортировочный-Московский", 59.8960, 30.3880},
-                {"ОКТ", "030105", "Шушары", 59.8150, 30.4040},
-                {"ОКТ", "030210", "Тверь", 56.8350, 35.8930},
-                {"ОКТ", "030315", "Бологое", 57.8870, 34.0540},
-                {"ОКТ", "030420", "Великий Новгород", 58.5410, 31.2620},
-                {"ОКТ", "030525", "Мга", 59.7550, 31.0650},
-                {"ОКТ", "030630", "Волховстрой", 59.9220, 32.3160},
-                {"СЕВ", "310000", "Ярославль-Главный", 57.6260, 39.8530},
-                {"СЕВ", "310105", "Вологда-1", 59.2100, 39.8790},
-                {"СЕВ", "310210", "Данилов", 58.1870, 40.1720},
-                {"СЕВ", "310315", "Кострома", 57.7550, 40.9350},
-                {"СЕВ", "310420", "Череповец", 59.1230, 37.9410},
-                {"СЕВ", "310525", "Рыбинск", 58.0520, 38.8440},
-                {"ГОР", "240000", "Нижний Новгород-Московский", 56.3220, 43.9470},
-                {"ГОР", "240105", "Дзержинск", 56.2440, 43.4590},
-                {"ГОР", "240210", "Муром", 55.5710, 42.0360},
-                {"ГОР", "240315", "Арзамас", 55.3940, 43.8380},
-                {"ГОР", "240420", "Владимир", 56.1290, 40.4090},
-                {"ГОР", "240525", "Ковров", 56.3670, 41.3180},
+                // дорога, код ЕСР, название, широта, долгота - как в справочнике станций
+                {"МСК", "198813", "Лихоборы", 55.8427, 37.5305},
+                {"МСК", "190008", "Люблино-Сортировочное", 55.6716, 37.7301},
+                {"МСК", "180006", "Бекасово-Сортировочное", 55.4186, 36.8717},
+                {"МСК", "230008", "Орехово-Зуево", 55.7953, 38.9757},
+                {"МСК", "220307", "Рязань I", 54.6337, 39.7134},
+                {"МСК", "210201", "Тула I-Курская", 54.1999, 37.5773},
+                {"МСК", "228900", "Узуново", 54.5451, 38.6201},
+                {"МСК", "229706", "Ожерелье", 54.8014, 38.2729},
+                {"ОКТ", "030006", "Санкт-Петербург-Сорт. - Московский", 59.8755, 30.4159},
+                {"ОКТ", "033004", "Шушары", 59.8058, 30.3885},
+                {"ОКТ", "061502", "Тверь", 56.8351, 35.8930},
+                {"ОКТ", "050009", "Бологое-Московское", 57.8860, 34.0609},
+                {"ОКТ", "040101", "Великий Новгород", 58.5266, 31.2501},
+                {"ОКТ", "030203", "Мга", 59.7554, 31.0616},
+                {"ОКТ", "040008", "Волховстрой I", 59.9211, 32.3003},
+                {"СЕВ", "310005", "Ярославль-Главный", 57.6256, 39.8353},
+                {"СЕВ", "300107", "Вологда I", 59.2066, 39.8840},
+                {"СЕВ", "311101", "Данилов", 58.1866, 40.1857},
+                {"СЕВ", "305007", "Кострома", 57.7509, 40.8931},
+                {"СЕВ", "302304", "Череповец I", 59.1409, 37.9267},
+                {"СЕВ", "312301", "Рыбинск-Товарный", 58.0411, 38.8775},
+                {"ГОР", "260003", "Нижний Новгород-Сортировочный", 56.2862, 43.8533},
+                {"ГОР", "264704", "Дзержинск", 56.2282, 43.4545},
+                {"ГОР", "240000", "Муром I", 55.5636, 42.0169},
+                {"ГОР", "244208", "Арзамас II", 55.4175, 43.8514},
+                // в OpenStreetMap у станции Владимир нет кода ЕСР, координаты вокзала заданы здесь
+                {"ГОР", "262704", "Владимир", 56.1287, 40.4108},
+                {"ГОР", "240902", "Ковров-Грузовой", 56.3045, 41.3848},
         };
+        Map<String, Station> directory = new HashMap<>();
+        dataManager.load(Station.class)
+                .query("select e from wr_Station e where e.code in :codes")
+                .parameter("codes", Arrays.stream(stationData).map(s -> (String) s[1]).toList())
+                .list()
+                .forEach(station -> directory.put(station.getCode(), station));
         for (Object[] s : stationData) {
-            Station station = dataManager.create(Station.class);
-            station.setRailway(railways.get((String) s[0]));
-            station.setCode((String) s[1]);
-            station.setName((String) s[2]);
-            station.setLatitude((Double) s[3]);
-            station.setLongitude((Double) s[4]);
-            stations.put(station.getName(), station);
-            ctx.saving(station);
+            Station station = directory.get((String) s[1]);
+            if (station == null) {
+                station = dataManager.create(Station.class);
+                station.setRailway(railways.get((String) s[0]));
+                station.setCode((String) s[1]);
+                station.setName((String) s[2]);
+                ctx.saving(station);
+            }
+            if (station.getLatitude() == null || station.getLongitude() == null) {
+                station.setLatitude((Double) s[3]);
+                station.setLongitude((Double) s[4]);
+                ctx.saving(station);
+            }
+            stations.put(station.getCode(), station);
         }
         List<Station> stationList = new ArrayList<>(stations.values());
 
@@ -140,20 +164,21 @@ public class DemoDataInitializer {
 
         // --- Депо: станция примыкания, координаты рядом со станцией, обслуживаемые станции
         String[][] depotData = {
-                {"ВЧДр-1", "Лихоборы", "0"}, {"ВЧДр-2", "Люблино-Сортировочное", "0"},
-                {"ВЧДр-3", "Рязань-1", "1"}, {"ВЧДр-4", "Тула-1", "1"},
-                {"ВЧДр-5", "Шушары", "1"}, {"ВЧДр-6", "Бологое", "0"},
-                {"ВЧДр-7", "Ярославль-Главный", "2"}, {"ВЧДр-8", "Вологда-1", "2"},
-                {"ВЧДр-9", "Нижний Новгород-Московский", "1"}, {"ВЧДр-10", "Муром", "0"},
+                // код депо, код ЕСР станции примыкания, название, контрагент
+                {"ВЧДр-1", "198813", "Депо Лихоборы", "0"}, {"ВЧДр-2", "190008", "Депо Люблино", "0"},
+                {"ВЧДр-3", "220307", "Депо Рязань", "1"}, {"ВЧДр-4", "210201", "Депо Тула", "1"},
+                {"ВЧДр-5", "033004", "Депо Шушары", "1"}, {"ВЧДр-6", "050009", "Депо Бологое", "0"},
+                {"ВЧДр-7", "310005", "Депо Ярославль", "2"}, {"ВЧДр-8", "300107", "Депо Вологда", "2"},
+                {"ВЧДр-9", "260003", "Депо Нижний Новгород", "1"}, {"ВЧДр-10", "240000", "Депо Муром", "0"},
         };
         List<Depot> depots = new ArrayList<>();
         for (String[] d : depotData) {
             Station station = stations.get(d[1]);
             Depot depot = dataManager.create(Depot.class);
             depot.setCode(d[0]);
-            depot.setName("Депо " + shortName(d[1]));
+            depot.setName(d[2]);
             depot.setStation(station);
-            depot.setContractor(contractors.get(Integer.parseInt(d[2])));
+            depot.setContractor(contractors.get(Integer.parseInt(d[3])));
             depot.setLatitude(station.getLatitude() + 0.006);
             depot.setLongitude(station.getLongitude() + 0.009);
             depot.setServedStations(nearestStations(station, stationList, 3));
@@ -403,11 +428,6 @@ public class DemoDataInitializer {
         double dLat = a.getLatitude() - b.getLatitude();
         double dLon = (a.getLongitude() - b.getLongitude()) * Math.cos(Math.toRadians(a.getLatitude()));
         return dLat * dLat + dLon * dLon;
-    }
-
-    private static String shortName(String stationName) {
-        return stationName.replace("-Сортировочное", "").replace("-Главный", "")
-                .replace("-Московский", "").replace("-1", "");
     }
 
     // floorMod вместо nextInt(n): для малых n и степеней двойки nextInt даёт одинаковые первые броски

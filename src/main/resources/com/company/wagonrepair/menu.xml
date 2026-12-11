@@ -19,7 +19,7 @@
         <item view="wr_Contract.list" title="msg://com.company.wagonrepair.view.contract/ContractListView.title"/>
         <item view="wr_Contractor.list" title="msg://com.company.wagonrepair.view.contractor/ContractorListView.title"/>
         <item view="wr_Station.list" title="msg://com.company.wagonrepair.view.station/StationListView.title"/>
-        <item view="wr_NetworkStation.map" title="msg://com.company.wagonrepair.view.networkstation/NetworkStationMapView.title"/>
+        <item view="wr_Station.map" title="msg://com.company.wagonrepair.view.station/StationMapView.title"/>
         <item view="wr_Railway.list" title="msg://com.company.wagonrepair.view.railway/RailwayListView.title"/>
     </menu>
     <menu id="application" title="msg://com.company.wagonrepair/menu.application.title" opened="false">
