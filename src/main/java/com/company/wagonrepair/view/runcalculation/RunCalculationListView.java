@@ -15,6 +15,8 @@ import io.jmix.flowui.model.InstanceContainer;
 import io.jmix.flowui.view.*;
 import io.jmix.maps.utils.GeometryUtils;
 import io.jmix.mapsflowui.component.GeoMap;
+import io.jmix.mapsflowui.component.model.FitOptions;
+import io.jmix.mapsflowui.kit.component.model.Padding;
 import io.jmix.mapsflowui.component.model.feature.LineStringFeature;
 import io.jmix.mapsflowui.component.model.feature.PointFeature;
 import io.jmix.mapsflowui.component.model.layer.TileLayer;
@@ -32,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Расчёт прогона: пары станций с километрами по пути и по прямой. Выбор строки рисует
@@ -48,6 +51,7 @@ public class RunCalculationListView extends StandardListView<RunCalculation> {
     static final String RAIL_COLOR = "#1e78dc";
     static final String STRAIGHT_COLOR = "#d32020";
     static final List<Double> STRAIGHT_DASH = List.of(8d, 6d);
+    private static final Locale RU = Locale.of("ru");
 
     @Value("${wr.map.tile-url:}")
     private String tileUrl;
@@ -75,7 +79,7 @@ public class RunCalculationListView extends StandardListView<RunCalculation> {
         }
         runCalculationsDataGrid.getColumnByKey("detourRatio").setRenderer(
                 new com.vaadin.flow.data.renderer.TextRenderer<>(c ->
-                        c.getDetourRatio() == null ? "" : String.format("%.2f", c.getDetourRatio())));
+                        c.getDetourRatio() == null ? "" : String.format(RU, "%.2f", c.getDetourRatio())));
     }
 
     @Subscribe(id = "runCalculationsDc", target = Target.DATA_CONTAINER)
@@ -112,7 +116,9 @@ public class RunCalculationListView extends StandardListView<RunCalculation> {
         }
         routeSource.addFeature(point(a, "#2b8a3e"));
         routeSource.addFeature(point(b, "#e8590c"));
-        map.zoomToGeometry(route.found() ? route.line() : straight);
+        // отступ, чтобы точки станций не упирались в край карты
+        map.fit(new FitOptions(route.found() ? route.line().union(straight) : straight)
+                .withPadding(new Padding(40, 40, 40, 40)));
     }
 
     private PointFeature point(Coordinate c, String color) {

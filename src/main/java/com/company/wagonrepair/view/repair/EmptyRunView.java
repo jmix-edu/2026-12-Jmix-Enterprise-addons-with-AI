@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -121,6 +122,9 @@ public class EmptyRunView extends StandardView {
                     new Coordinate(depot.getLongitude(), depot.getLatitude())));
             repair.setRailLine(route.found() ? route.line() : null);
         }
+        // источник карты берёт геометрию при загрузке контейнера; отдаём элементы заново,
+        // чтобы он перечитал линии уже с путями по рельсам
+        repairsDc.setItems(new ArrayList<>(repairsDc.getItems()));
     }
 
     /**
