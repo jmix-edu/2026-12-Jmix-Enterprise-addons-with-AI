@@ -17,6 +17,9 @@ import io.jmix.mapsflowui.kit.component.model.style.stroke.Stroke;
 import com.company.wagonrepair.entity.Station;
 import com.company.wagonrepair.rail.RailRoute;
 import com.company.wagonrepair.rail.RailRouter;
+import com.company.wagonrepair.rail.RouteProblem;
+import io.jmix.core.Messages;
+import io.jmix.flowui.Notifications;
 import org.jspecify.annotations.Nullable;
 import org.locationtech.jts.geom.Coordinate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,13 @@ public class EmptyRunView extends StandardView {
 
     @Autowired
     private RailRouter railRouter;
+    @Autowired
+    private Notifications notifications;
+    @Autowired
+    private Messages messages;
+
+    // причина, по которой часть линий прямая; уведомление показывается один раз на загрузку
+    private @Nullable RouteProblem shownRouteProblem;
 
     // пути и километры до депо на время экрана: пар «станция - депо» немного
     private final Map<String, RailRoute> routes = new HashMap<>();
@@ -110,6 +120,7 @@ public class EmptyRunView extends StandardView {
      * Каждому ремонту - путь по рельсам от станции отцепки до депо, если он найден.
      */
     void applyRailLines() {
+        RouteProblem problem = null;
         for (Repair repair : repairsDc.getItems()) {
             Station station = repair.getRepairClaim() == null ? null : repair.getRepairClaim().getDetachmentStation();
             Depot depot = repair.getDepot();
@@ -117,14 +128,37 @@ public class EmptyRunView extends StandardView {
                     || depot.getLatitude() == null || depot.getLongitude() == null) {
                 continue;
             }
-            RailRoute route = routes.computeIfAbsent(station.getId() + "/" + depot.getId(), key -> railRouter.route(
-                    new Coordinate(station.getLongitude(), station.getLatitude()),
-                    new Coordinate(depot.getLongitude(), depot.getLatitude())));
+            String key = station.getId() + "/" + depot.getId();
+            RailRoute route = routes.get(key);
+            if (route == null) {
+                route = railRouter.route(new Coordinate(station.getLongitude(), station.getLatitude()),
+                        new Coordinate(depot.getLongitude(), depot.getLatitude()));
+                // ответ «граф ещё грузится» не запоминаем: при смене даты путь появится
+                if (route.problem() != RouteProblem.GRAPH_LOADING) {
+                    routes.put(key, route);
+                }
+            }
             repair.setRailLine(route.found() ? route.line() : null);
+            if (route.problem() == RouteProblem.GRAPH_LOADING || route.problem() == RouteProblem.GRAPH_UNAVAILABLE) {
+                problem = route.problem();
+            }
+        }
+        shownRouteProblem = problem;
+        if (problem != null) {
+            notifications.create(messages.getMessage(problem))
+                    .withType(Notifications.Type.WARNING)
+                    .show();
         }
         // источник карты берёт геометрию при загрузке контейнера; отдаём элементы заново,
         // чтобы он перечитал линии уже с путями по рельсам
         repairsDc.setItems(new ArrayList<>(repairsDc.getItems()));
+    }
+
+    /**
+     * Точка проверки в тесте: о какой беде с графом путей сказали пользователю.
+     */
+    @Nullable RouteProblem getShownRouteProblem() {
+        return shownRouteProblem;
     }
 
     /**
@@ -151,9 +185,15 @@ public class EmptyRunView extends StandardView {
         Boolean nearest = null;
         int index = depots.indexOf(repair.getDepot());
         if (station != null && station.getLatitude() != null && station.getLongitude() != null && index >= 0) {
-            List<@Nullable Double> km = kmToDepots.computeIfAbsent(station.getId(), id -> railRouter.railKmTo(
-                    new Coordinate(station.getLongitude(), station.getLatitude()),
-                    depots.stream().map(d -> new Coordinate(d.getLongitude(), d.getLatitude())).toList()));
+            List<@Nullable Double> km = kmToDepots.get(station.getId());
+            if (km == null) {
+                km = railRouter.railKmTo(new Coordinate(station.getLongitude(), station.getLatitude()),
+                        depots.stream().map(d -> new Coordinate(d.getLongitude(), d.getLatitude())).toList());
+                // ни одного пути (граф ещё грузится) - не запоминаем, спросим снова
+                if (km.stream().anyMatch(java.util.Objects::nonNull)) {
+                    kmToDepots.put(station.getId(), km);
+                }
+            }
             nearest = EmptyRunRoute.isNearestByKm(index, km);
         }
         if (nearest == null) {

@@ -75,6 +75,21 @@ public class EmptyRunRailTest {
     }
 
     @Test
+    void railLinesAppearOnceGraphLoaded() {
+        router.problem = RouteProblem.GRAPH_LOADING;
+        EmptyRunView view = openView();
+        assertThat(view.getShownRouteProblem()).isEqualTo(RouteProblem.GRAPH_LOADING);
+
+        router.problem = null;
+        view.applyDate(java.time.LocalDate.now());
+
+        assertThat(repairsDc(view).getItems()).filteredOn(r -> r.getEmptyRunLine() != null)
+                .isNotEmpty()
+                .allMatch(r -> r.getEmptyRunLine().getNumPoints() == 3);
+        assertThat(view.getShownRouteProblem()).isNull();
+    }
+
+    @Test
     void colorUsesRailDistance() {
         EmptyRunView view = openView();
         List<Depot> depots = depotsDc(view).getItems();
