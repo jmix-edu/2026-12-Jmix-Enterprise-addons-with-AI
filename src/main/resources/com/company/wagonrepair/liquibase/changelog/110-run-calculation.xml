@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="1" author="wagon-repair">
+        <createTable tableName="WR_RUN_CALCULATION">
+            <column name="ID" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="PK_WR_RUN_CALCULATION"/>
+            </column>
+            <column name="VERSION" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="FROM_STATION_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TO_STATION_ID" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="RAIL_KM" type="DOUBLE"/>
+            <column name="STRAIGHT_KM" type="DOUBLE"/>
+            <column name="CALCULATED_AT" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="2" author="wagon-repair">
+        <createIndex indexName="IDX_WR_RUN_CALCULATION_FROM_STATION" tableName="WR_RUN_CALCULATION">
+            <column name="FROM_STATION_ID"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="FROM_STATION_ID" baseTableName="WR_RUN_CALCULATION"
+                                 constraintName="FK_WR_RUN_CALCULATION_ON_FROM_STATION"
+                                 referencedColumnNames="ID" referencedTableName="WR_STATION"/>
+    </changeSet>
+    <changeSet id="3" author="wagon-repair">
+        <createIndex indexName="IDX_WR_RUN_CALCULATION_TO_STATION" tableName="WR_RUN_CALCULATION">
+            <column name="TO_STATION_ID"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="TO_STATION_ID" baseTableName="WR_RUN_CALCULATION"
+                                 constraintName="FK_WR_RUN_CALCULATION_ON_TO_STATION"
+                                 referencedColumnNames="ID" referencedTableName="WR_STATION"/>
+    </changeSet>
+</databaseChangeLog>

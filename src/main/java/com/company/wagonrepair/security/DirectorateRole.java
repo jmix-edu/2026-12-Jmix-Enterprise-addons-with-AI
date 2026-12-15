@@ -57,6 +57,11 @@ public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole,
     @EntityPolicy(entityClass = Wagon.class, actions = EntityPolicyAction.READ)
     void dictionaries();
 
+    // расчёт прогона: пары станций дирекция заводит и удаляет сама
+    @EntityAttributePolicy(entityClass = RunCalculation.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = RunCalculation.class, actions = EntityPolicyAction.ALL)
+    void runCalculation();
+
     @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "stageField",
             action = UiComponentPolicyAction.ENABLED, effect = UiComponentPolicyEffect.DENY)
     @UiComponentPolicy(viewClass = TechClaimDetailView.class, componentIds = "stageDeadlineField",
