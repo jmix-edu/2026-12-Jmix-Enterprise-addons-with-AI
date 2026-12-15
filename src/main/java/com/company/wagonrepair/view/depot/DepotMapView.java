@@ -186,6 +186,9 @@ public class DepotMapView extends StandardView {
         if (zoneService.canEditZones()) {
             zoneToolbar.setVisible(true);
             serviceZoneSource.addGeoObjectClickListener(clickEvent -> selectZone(clickEvent.getItem()));
+        } else {
+            // без права на зоны кнопки режима правки на карте быть не должно
+            zoneEditSource.setFeatureModifyEnabled(false);
         }
     }
 
