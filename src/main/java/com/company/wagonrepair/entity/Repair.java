@@ -157,12 +157,30 @@ public class Repair {
     }
 
     /**
-     * Линия порожнего пробега для карты: от станции отцепки заявки до депо
-     * ремонта. Нет заявки или координат — null.
+     * Путь по рельсам для карты порожнего пробега; задаёт экран, в базе не хранится.
+     */
+    @Transient
+    @JmixProperty
+    private LineString railLine;
+
+    public LineString getRailLine() {
+        return railLine;
+    }
+
+    public void setRailLine(final LineString railLine) {
+        this.railLine = railLine;
+    }
+
+    /**
+     * Линия порожнего пробега для карты: путь по рельсам, если экран его задал, иначе
+     * прямая от станции отцепки заявки до депо ремонта. Нет заявки или координат — null.
      */
     @JmixProperty
     @DependsOnProperties({"repairClaim", "depot"})
     public LineString getEmptyRunLine() {
+        if (railLine != null) {
+            return railLine;
+        }
         if (repairClaim == null || depot == null) {
             return null;
         }

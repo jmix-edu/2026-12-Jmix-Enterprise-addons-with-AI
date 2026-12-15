@@ -6,8 +6,8 @@ import com.company.wagonrepair.entity.Station;
 import java.util.List;
 
 /**
- * Помощник экрана «Порожний пробег»: определяет, попадает ли ремонт в депо,
- * ближайшее к станции отцепки по прямой.
+ * Помощник экрана «Порожний пробег»: определяет, попадает ли ремонт в депо, ближайшее
+ * к станции отцепки - по километрам пути, а если пути нет, по прямой.
  */
 public final class EmptyRunRoute {
 
@@ -38,6 +38,18 @@ public final class EmptyRunRoute {
         }
 
         return min != Double.MAX_VALUE && target <= min;
+    }
+
+    /**
+     * true, если километры до депо - минимум среди известных. Если до депо путь не найден
+     * (null) - null: решать по прямой.
+     */
+    public static Boolean isNearestByKm(Integer depotIndex, List<Double> kmToDepots) {
+        Double target = kmToDepots.get(depotIndex);
+        if (target == null) {
+            return null;
+        }
+        return kmToDepots.stream().filter(java.util.Objects::nonNull).allMatch(km -> target <= km);
     }
 
     // Квадрат расстояния в градусах с cos(latitude) — то же приближение, что в DemoDataInitializer

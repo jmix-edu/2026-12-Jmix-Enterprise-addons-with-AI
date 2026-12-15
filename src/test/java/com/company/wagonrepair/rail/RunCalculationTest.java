@@ -8,6 +8,7 @@ import com.company.wagonrepair.test_support.FakeRailRouterConfiguration;
 import com.company.wagonrepair.test_support.FakeRailRouterConfiguration.FakeRailRouter;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.UnconstrainedDataManager;
+import io.jmix.tabbedmode.testassist.TabbedModeTestAssistConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,9 @@ import static org.assertj.core.api.Assertions.within;
  * Расчёт прогона: километры считаются при сохранении, демо-пары засеваются один раз,
  * строки без километров досчитываются, когда граф загрузился.
  */
-@SpringBootTest(classes = {WagonRepairApplication.class, FakeRailRouterConfiguration.class})
+// тот же набор классов, что у тестов экранов с фейковым роутером: один общий контекст Spring
+@SpringBootTest(classes = {WagonRepairApplication.class, TabbedModeTestAssistConfiguration.class,
+        FakeRailRouterConfiguration.class})
 @ActiveProfiles("test")
 public class RunCalculationTest {
 
