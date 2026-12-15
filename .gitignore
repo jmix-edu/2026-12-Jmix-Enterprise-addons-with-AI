@@ -29,3 +29,6 @@ vite.generated.ts
 webpack.generated.js
 
 .DS_Store
+
+# выгрузки OpenStreetMap для графа путей
+tools/rail-graph/cache/
