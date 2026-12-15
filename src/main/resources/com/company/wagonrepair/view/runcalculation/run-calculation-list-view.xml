@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      xmlns:maps="http://jmix.io/schema/maps/ui"
+      title="msg://RunCalculationListView.title"
+      focusComponent="runCalculationsDataGrid">
+    <data>
+        <collection id="runCalculationsDc"
+                    class="com.company.wagonrepair.entity.RunCalculation">
+            <fetchPlan extends="_base">
+                <property name="fromStation" fetchPlan="_base"/>
+                <property name="toStation" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="runCalculationsDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_RunCalculation e order by e.fromStation.name]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <hbox id="contentBox" width="100%" height="100%">
+            <vbox id="tableBox" width="55%" height="100%" padding="false">
+                <hbox id="buttonsPanel">
+                    <button id="createButton" action="runCalculationsDataGrid.createAction"/>
+                    <button id="removeButton" action="runCalculationsDataGrid.removeAction"/>
+                </hbox>
+                <dataGrid id="runCalculationsDataGrid"
+                          width="100%"
+                          height="100%"
+                          dataContainer="runCalculationsDc"
+                          columnReorderingAllowed="true">
+                    <actions>
+                        <action id="createAction" type="list_create">
+                            <properties>
+                                <property name="openMode" value="DIALOG"/>
+                            </properties>
+                        </action>
+                        <action id="removeAction" type="list_remove"/>
+                    </actions>
+                    <columns resizable="true">
+                        <column property="fromStation"/>
+                        <column property="toStation"/>
+                        <column property="railKm"/>
+                        <column property="straightKm"/>
+                        <column key="detourRatio" property="detourRatio"/>
+                    </columns>
+                </dataGrid>
+            </vbox>
+            <vbox id="mapBox" width="45%" height="100%" padding="false">
+                <span id="mapHint" text="msg://mapHint" classNames="text-secondary"/>
+                <maps:geoMap id="map" width="100%" height="100%" minHeight="25em">
+                    <maps:mapView centerX="37.6" centerY="57.0" zoom="5"/>
+                    <maps:layers>
+                        <maps:tile id="tileLayer">
+                            <maps:osmSource/>
+                        </maps:tile>
+                        <maps:vector id="routeLayer">
+                            <maps:vectorSource id="routeSource"/>
+                        </maps:vector>
+                    </maps:layers>
+                </maps:geoMap>
+            </vbox>
+        </hbox>
+    </layout>
+</view>

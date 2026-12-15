@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://RunCalculationDetailView.title"
+      focusComponent="form">
+    <data>
+        <instance id="runCalculationDc"
+                  class="com.company.wagonrepair.entity.RunCalculation">
+            <fetchPlan extends="_base">
+                <property name="fromStation" fetchPlan="_base"/>
+                <property name="toStation" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="runCalculationDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <span id="hint" text="msg://hint"/>
+        <formLayout id="form" dataContainer="runCalculationDc">
+            <entityPicker id="fromStationField" property="fromStation">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <entityPicker id="toStationField" property="toStation">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>
