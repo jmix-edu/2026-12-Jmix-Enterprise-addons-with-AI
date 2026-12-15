@@ -65,6 +65,11 @@ public interface DirectorateRole extends WebdavMinimalRole, AiToolsChatUserRole,
             action = UiComponentPolicyAction.VISIBLE, effect = UiComponentPolicyEffect.DENY)
     void techClaimCard();
 
+    // зоны обслуживания на карте депо: дирекция проводит их вручную, остальное в депо - только чтение
+    @EntityPolicy(entityClass = Depot.class, actions = EntityPolicyAction.UPDATE)
+    @EntityAttributePolicy(entityClass = Depot.class, attributes = "manualZone", action = EntityAttributePolicyAction.MODIFY)
+    void serviceZones();
+
     @MenuPolicy(menuIds = {"wr_RepairClaim.list", "wr_RepairClaim.board", "wr_RepairClaim.waitingMap", "wr_Repair.list", "wr_DocumentPacket.list", "wr_DocumentPacket.board", "wr_TechClaim.list",
             "wr_Wagon.list", "wr_Depot.list", "wr_Depot.map", "wr_Repair.emptyRun", "wr_Contract.list", "wr_Contractor.list", "wr_Station.list", "wr_Railway.list"})
     @ViewPolicy(viewIds = {"wr_RepairClaim.list", "wr_RepairClaim.board", "wr_RepairClaim.waitingMap", "wr_RepairClaim.detail", "wr_Repair.list", "wr_Repair.detail",

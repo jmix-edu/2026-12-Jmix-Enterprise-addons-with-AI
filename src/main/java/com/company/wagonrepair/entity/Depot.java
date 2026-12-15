@@ -147,6 +147,21 @@ public class Depot {
     /**
      * Точка депо для карты: долгота — X, широта — Y. Без координат — null.
      */
+    /**
+     * Зона, проведённая вручную на карте. Хранится строкой WKT (конвертер дополнения Maps).
+     * Пусто - на карте расчётная зона по обслуживаемым станциям.
+     */
+    @Column(name = "MANUAL_ZONE", length = 8000)
+    private Polygon manualZone;
+
+    public Polygon getManualZone() {
+        return manualZone;
+    }
+
+    public void setManualZone(Polygon manualZone) {
+        this.manualZone = manualZone;
+    }
+
     @JmixProperty
     @DependsOnProperties({"latitude", "longitude"})
     public Point getLocation() {
@@ -157,12 +172,24 @@ public class Depot {
     }
 
     /**
-     * Зона обслуживания для карты: выпуклый многоугольник вокруг депо и его
-     * обслуживаемых станций с координатами. Без координат депо — null.
+     * Зона обслуживания для карты: проведённая вручную, если есть, иначе расчётная.
+     */
+    @JmixProperty
+    @DependsOnProperties({"latitude", "longitude", "servedStations", "manualZone"})
+    public Polygon getServiceZone() {
+        if (manualZone != null) {
+            return manualZone;
+        }
+        return getCalculatedZone();
+    }
+
+    /**
+     * Расчётная зона: выпуклый многоугольник вокруг депо и его обслуживаемых станций
+     * с координатами. Без координат депо - null.
      */
     @JmixProperty
     @DependsOnProperties({"latitude", "longitude", "servedStations"})
-    public Polygon getServiceZone() {
+    public Polygon getCalculatedZone() {
         if (latitude == null || longitude == null) {
             return null;
         }

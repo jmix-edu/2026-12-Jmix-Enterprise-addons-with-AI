@@ -6,9 +6,15 @@ import com.company.wagonrepair.entity.RepairClaim;
 import com.company.wagonrepair.entity.RepairClaimStatus;
 import com.company.wagonrepair.entity.Station;
 import com.company.wagonrepair.service.DepotMapService;
+import com.company.wagonrepair.service.DepotZoneService;
 import com.company.wagonrepair.service.RepairClaimRedirectService;
 import com.company.wagonrepair.view.main.MainView;
+import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import io.jmix.flowui.kit.component.button.JmixButton;
+import io.jmix.flowui.model.CollectionLoader;
+import io.jmix.mapsflowui.component.model.source.HasFeatureModify;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
@@ -52,6 +58,10 @@ import java.util.UUID;
  * перетаскивают из зоны своего депо в зону другого: на старте подсвечивается исходная зона,
  * после отпускания - целевая, и после подтверждения заявка уходит в другое депо. Маркер
  * в любом случае возвращается на станцию отцепки: перетаскивание - жест, а не новые координаты.
+ * <p>
+ * Дирекция проводит зону вручную: щелчок по зоне выбирает депо, «Править зону» кладёт копию
+ * зоны в отдельный редактируемый слой, конец правки сохраняет многоугольник в хранимый
+ * атрибут депо. «Вернуть расчётную» очищает его.
  */
 @Route(value = "depots/map", layout = MainView.class)
 @ViewController(id = "wr_Depot.map")
@@ -106,7 +116,37 @@ public class DepotMapView extends StandardView {
     @Autowired
     private RepairClaimRedirectService redirectService;
 
+    @Autowired
+    private DepotZoneService zoneService;
+
+    @ViewComponent
+    private CollectionLoader<Depot> depotsDl;
+
+    @ViewComponent("map.zoneEditLayer.zoneEditSource")
+    private VectorSource zoneEditSource;
+
+    @ViewComponent
+    private HorizontalLayout zoneToolbar;
+
+    @ViewComponent
+    private Span zoneInfo;
+
+    @ViewComponent
+    private JmixButton editZoneButton;
+
+    @ViewComponent
+    private JmixButton resetZoneButton;
+
+    @ViewComponent
+    private JmixButton doneZoneButton;
+
     private Map<UUID, Integer> repairsByDepot = Map.of();
+
+    /** Депо, чья зона выбрана щелчком; null - не выбрано. */
+    private UUID selectedDepotId;
+
+    /** Идёт правка: копия зоны лежит в редактируемом слое. */
+    private boolean editing;
 
     @Subscribe
     public void onInit(final InitEvent event) {
@@ -142,6 +182,120 @@ public class DepotMapView extends StandardView {
             mapHint.setText(messages.getMessage(getClass(), "mapHintReadOnly"));
         }
         loadClaimMarkers();
+
+        if (zoneService.canEditZones()) {
+            zoneToolbar.setVisible(true);
+            serviceZoneSource.addGeoObjectClickListener(clickEvent -> selectZone(clickEvent.getItem()));
+        }
+    }
+
+    private void selectZone(Depot depot) {
+        if (editing) {
+            return;
+        }
+        selectedDepotId = depot.getId();
+        highlightSource.removeAllFeatures();
+        highlight(depot, "rgba(250, 176, 5, 0.25)", "#f08c00");
+        updateZoneToolbar();
+    }
+
+    private void updateZoneToolbar() {
+        Depot depot = depotById(selectedDepotId);
+        if (depot == null) {
+            zoneInfo.setText(messages.getMessage(getClass(), "zoneInfo.none"));
+        } else if (editing) {
+            zoneInfo.setText(messages.formatMessage(getClass(), "zoneInfo.editing", depot.getName()));
+        } else {
+            zoneInfo.setText(messages.formatMessage(getClass(),
+                    depot.getManualZone() == null ? "zoneInfo.calculated" : "zoneInfo.manual",
+                    depot.getName()));
+        }
+        editZoneButton.setEnabled(depot != null && !editing);
+        resetZoneButton.setEnabled(depot != null && !editing && depot.getManualZone() != null);
+        doneZoneButton.setVisible(editing);
+    }
+
+    @Subscribe(id = "editZoneButton", subject = "clickListener")
+    public void onEditZoneButtonClick(final ClickEvent<JmixButton> event) {
+        Depot depot = depotById(selectedDepotId);
+        if (depot == null || depot.getServiceZone() == null) {
+            return;
+        }
+        highlightSource.removeAllFeatures();
+        zoneEditSource.removeAllFeatures();
+        zoneEditSource.addFeature(new PolygonFeature(depot.getServiceZone()).withStyles(new Style()
+                .withFill(new Fill("rgba(250, 176, 5, 0.3)"))
+                .withStroke(new Stroke().withWidth(3d).withColor("#f08c00"))));
+        editing = true;
+        updateZoneToolbar();
+    }
+
+    /**
+     * Конец правки вершин: многоугольник из слоя правки - в хранимый атрибут депо.
+     */
+    @Subscribe("map.zoneEditLayer.zoneEditSource")
+    public void onZoneEditSourceFeatureModifyEnd(final HasFeatureModify.SourceFeatureModifyEndEvent event) {
+        event.getFeatures().stream()
+                .filter(PolygonFeature.class::isInstance)
+                .map(f -> ((PolygonFeature) f).getPolygon())
+                .findFirst()
+                .ifPresent(this::saveEditedZone);
+    }
+
+    /**
+     * Сохраняет проведённую зону выбранного депо. Public - для теста: правку мышью на карте
+     * тест не повторит, а сохранение и перерисовку проверит.
+     */
+    public void saveEditedZone(Polygon zone) {
+        Depot depot = depotById(selectedDepotId);
+        if (depot == null) {
+            return;
+        }
+        try {
+            zoneService.saveManualZone(depot.getId(), zone);
+            notifications.create(messages.formatMessage(getClass(), "zoneSaved", depot.getName()))
+                    .withType(Notifications.Type.SUCCESS)
+                    .show();
+        } catch (IllegalArgumentException e) {
+            warn(messages.getMessage(getClass(), "zoneInvalid"));
+        }
+        depotsDl.load();
+        updateZoneToolbar();
+    }
+
+    @Subscribe(id = "doneZoneButton", subject = "clickListener")
+    public void onDoneZoneButtonClick(final ClickEvent<JmixButton> event) {
+        zoneEditSource.removeAllFeatures();
+        editing = false;
+        Depot depot = depotById(selectedDepotId);
+        if (depot != null) {
+            highlight(depot, "rgba(250, 176, 5, 0.25)", "#f08c00");
+        }
+        updateZoneToolbar();
+    }
+
+    @Subscribe(id = "resetZoneButton", subject = "clickListener")
+    public void onResetZoneButtonClick(final ClickEvent<JmixButton> event) {
+        Depot depot = depotById(selectedDepotId);
+        if (depot == null) {
+            return;
+        }
+        zoneService.saveManualZone(depot.getId(), null);
+        depotsDl.load();
+        notifications.create(messages.formatMessage(getClass(), "zoneReset", depot.getName()))
+                .withType(Notifications.Type.SUCCESS)
+                .show();
+        highlightSource.removeAllFeatures();
+        Depot reloaded = depotById(selectedDepotId);
+        if (reloaded != null) {
+            highlight(reloaded, "rgba(250, 176, 5, 0.25)", "#f08c00");
+        }
+        updateZoneToolbar();
+    }
+
+    /** Для теста: выбрать зону депо, как щелчком по карте. */
+    public void selectDepotZone(Depot depot) {
+        selectZone(depot);
     }
 
     /**
