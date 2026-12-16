@@ -38,6 +38,7 @@ public class KnowledgeIndex {
     private final @Nullable EmbeddingModel embeddingModel;
     private final int chunkSize;
     private double minScore;
+    private double relativeMargin = 1.0;
     private volatile State state = new State(Mode.EMPTY, null, List.of());
 
     public KnowledgeIndex(@Nullable EmbeddingModel embeddingModel, int chunkSize) {
@@ -48,6 +49,15 @@ public class KnowledgeIndex {
     /** Порог близости для векторного поиска: ниже - фрагмент не считается найденным. */
     public void setMinScore(double minScore) {
         this.minScore = minScore;
+    }
+
+    /**
+     * Насколько фрагмент может отставать от лучшего найденного. У многоязычных эмбеддингов
+     * посторонние статьи на той же теме набирают 0,45-0,55 при 0,6-0,8 у нужной: абсолютный
+     * порог их не отсекает, отставание от лучшего - отсекает.
+     */
+    public void setRelativeMargin(double relativeMargin) {
+        this.relativeMargin = relativeMargin;
     }
 
     public Mode getMode() {
@@ -106,7 +116,13 @@ public class KnowledgeIndex {
             best.putIfAbsent(articleId, new KnowledgeHit(articleId,
                     (String) doc.getMetadata().get("title"), doc.getText(), score));
         }
-        return best.values().stream().limit(limit).toList();
+        return keepClose(List.copyOf(best.values()), relativeMargin).stream().limit(limit).toList();
+    }
+
+    /** Оставить фрагменты, которые отстают от лучшего не больше чем на margin. */
+    static List<KnowledgeHit> keepClose(List<KnowledgeHit> hits, double margin) {
+        double top = hits.stream().mapToDouble(KnowledgeHit::score).max().orElse(0);
+        return hits.stream().filter(hit -> hit.score() >= top - margin).toList();
     }
 
     private static List<KnowledgeHit> keywordSearch(List<Chunk> chunks, String query, int limit) {

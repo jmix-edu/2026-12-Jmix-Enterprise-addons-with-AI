@@ -26,6 +26,7 @@ class RagAnswerServiceTest {
                 "Согласование претензии дирекцией занимает пять рабочих дней.")));
         ScriptedChatModel model = new ScriptedChatModel("Согласование ", "длится пять дней, как у П", "Р-0005.");
         RagAnswerService service = new RagAnswerService(ChatClient.builder(model), index);
+        service.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-12-20T09:00:00Z"), java.time.ZoneOffset.UTC));
 
         String answer = String.join("", service.answer(new RagQuestion(
                 "сколько длится согласование претензии",
@@ -39,7 +40,7 @@ class RagAnswerServiceTest {
         String prompt = model.lastPrompt.getContents();
         assertThat(prompt).contains("Сроки этапов претензии", "пять рабочих дней",
                 "/knowledgeArticles/" + ARTICLE, "этап «Согласование»", "Здравствуйте",
-                "сколько длится согласование претензии");
+                "сколько длится согласование претензии", "Сегодня: 20.12.2026");
     }
 
     @Test

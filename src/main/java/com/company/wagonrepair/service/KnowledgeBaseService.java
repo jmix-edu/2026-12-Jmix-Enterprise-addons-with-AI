@@ -1,5 +1,6 @@
 package com.company.wagonrepair.service;
 
+import com.company.wagonrepair.ai.rag.CoalescingRunner;
 import com.company.wagonrepair.ai.rag.KnowledgeDocument;
 import com.company.wagonrepair.ai.rag.KnowledgeIndex;
 import com.company.wagonrepair.entity.KnowledgeArticle;
@@ -20,8 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
@@ -38,11 +37,7 @@ public class KnowledgeBaseService {
     private final DataManager dataManager;
     private final KnowledgeIndex index;
     private final boolean seedEnabled;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "knowledge-index");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final CoalescingRunner indexRebuild = new CoalescingRunner("knowledge-index", this::rebuildIndexLogged);
 
     public KnowledgeBaseService(DataManager dataManager, KnowledgeIndex index,
                                 @Value("${wr.knowledge.seed-enabled:true}") boolean seedEnabled) {
@@ -75,8 +70,17 @@ public class KnowledgeBaseService {
         return articles.size();
     }
 
+    /** Перестроить индекс в фоне; запросы, пришедшие пока перестроение ждёт очереди, склеиваются. */
     public Future<?> rebuildIndexAsync() {
-        return executor.submit(this::rebuildIndex);
+        return indexRebuild.request();
+    }
+
+    private void rebuildIndexLogged() {
+        try {
+            rebuildIndex();
+        } catch (RuntimeException e) {
+            log.error("Индекс базы знаний не перестроен", e);
+        }
     }
 
     public void rebuildIndex() {

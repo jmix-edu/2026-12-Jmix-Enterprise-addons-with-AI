@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,17 +38,25 @@ public class RagAnswerService {
             Если ответа в них нет, так и скажи и не придумывай.
             Ссылайся на источники в тексте ссылками Markdown вида [название статьи](адрес) - адреса \
             указаны рядом с источниками.
-            Номера претензий и ремонтов пиши как есть (ПР-0005, Р-00104): ссылки на них система \
-            поставит сама. Не выдумывай номера, суммы и даты.""";
+            Когда говоришь о претензии или ремонте из данных записи, называй их номера как есть \
+            (ПР-0005, Р-00104): ссылки на них система поставит сама. Не выдумывай номера, суммы и даты.""";
 
     static final String NOTHING_FOUND = "_В базе знаний подходящих статей не нашлось._";
 
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private final ChatClient chatClient;
     private final KnowledgeIndex index;
+    private Clock clock = Clock.systemDefaultZone();
 
     public RagAnswerService(ChatClient.Builder chatClientBuilder, KnowledgeIndex index) {
         this.chatClient = chatClientBuilder.build();
         this.index = index;
+    }
+
+    /** Часы для «сегодня» в промпте: без даты модель не ответит, успеваем ли по сроку. */
+    void setClock(Clock clock) {
+        this.clock = clock;
     }
 
     public List<KnowledgeHit> findSources(String question) {
@@ -54,13 +65,13 @@ public class RagAnswerService {
 
     public Flux<String> answer(RagQuestion question) {
         List<KnowledgeHit> hits = findSources(question.text());
-        Flux<String> tokens = chatClient.prompt(buildPrompt(question, hits)).stream().content();
+        Flux<String> tokens = chatClient.prompt(buildPrompt(question, hits, LocalDate.now(clock))).stream().content();
         return StreamingLinkifier.apply(tokens, text -> Linkifier.linkify(text, question.linksByNumber()))
                 .concatWith(Mono.just("\n\n" + sourcesFooter(hits)));
     }
 
     // Prompt собирается из сообщений, а не строкой-шаблоном: в тексте статей могут быть фигурные скобки
-    static Prompt buildPrompt(RagQuestion question, List<KnowledgeHit> hits) {
+    static Prompt buildPrompt(RagQuestion question, List<KnowledgeHit> hits, LocalDate today) {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM_PROMPT));
         for (ChatTurn turn : question.history()) {
@@ -82,6 +93,7 @@ public class RagAnswerService {
         if (question.context() != null) {
             user.append("Данные записи, о которой спрашивают:\n").append(question.context()).append("\n\n");
         }
+        user.append("Сегодня: ").append(today.format(DATE)).append("\n\n");
         user.append("Вопрос: ").append(question.text());
         messages.add(new UserMessage(user.toString()));
         return new Prompt(messages);

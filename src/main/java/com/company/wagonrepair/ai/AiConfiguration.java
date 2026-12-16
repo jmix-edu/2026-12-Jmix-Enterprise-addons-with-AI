@@ -19,9 +19,11 @@ public class AiConfiguration {
     public KnowledgeIndex knowledgeIndex(ObjectProvider<EmbeddingModel> embeddingModel,
                                          @Value("${wr.knowledge.embeddings.enabled:true}") boolean embeddingsEnabled,
                                          @Value("${wr.knowledge.chunk-size:700}") int chunkSize,
-                                         @Value("${wr.knowledge.min-score:0.3}") double minScore) {
+                                         @Value("${wr.knowledge.min-score:0.45}") double minScore,
+                                         @Value("${wr.knowledge.relative-margin:0.08}") double relativeMargin) {
         KnowledgeIndex index = new KnowledgeIndex(embeddingsEnabled ? embeddingModel.getIfAvailable() : null, chunkSize);
         index.setMinScore(minScore);
+        index.setRelativeMargin(relativeMargin);
         return index;
     }
 }

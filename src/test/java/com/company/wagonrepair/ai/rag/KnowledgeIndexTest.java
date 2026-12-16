@@ -59,6 +59,17 @@ class KnowledgeIndexTest {
         assertThat(index.search("гарантия", 5)).hasSize(1);
     }
 
+    @Test
+    void hitsFarBelowTheBestOneAreDropped() {
+        List<KnowledgeHit> hits = List.of(
+                new KnowledgeHit(DEADLINES, "Сроки", "...", 0.66),
+                new KnowledgeHit(WARRANTY, "Гарантия", "...", 0.60),
+                new KnowledgeHit(UUID.randomUUID(), "Доступ депо", "...", 0.56));
+
+        assertThat(KnowledgeIndex.keepClose(hits, 0.08)).extracting(KnowledgeHit::title)
+                .containsExactly("Сроки", "Гарантия");
+    }
+
     /** Мешок слов: одинаковые основы слов дают близкие векторы - без сети и модели. */
     static class WordHashEmbeddingModel implements EmbeddingModel {
 
