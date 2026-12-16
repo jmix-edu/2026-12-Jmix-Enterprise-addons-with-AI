@@ -59,6 +59,8 @@ dependencies {
     implementation 'io.jmix.aitools:jmix-aitools-flowui-starter'
     implementation 'io.jmix.aitools:jmix-aitools-flowui-data-starter'
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+    implementation 'org.springframework.ai:spring-ai-vector-store'
+    implementation 'io.jmix.aichat:jmix-aichat-flowui-starter'
     implementation 'io.jmix.bpm:jmix-bpm-starter'
     implementation 'io.jmix.bpm:jmix-bpm-flowui-starter'
     implementation 'io.jmix.notifications:jmix-notifications-starter'
