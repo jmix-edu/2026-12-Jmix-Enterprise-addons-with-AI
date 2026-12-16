@@ -85,4 +85,11 @@ public interface LawyerRole extends WebdavMinimalRole, AiToolsChatUserRole, BpmP
             "wr_Station.list", "wr_Station.detail", "wr_Railway.list", "wr_Railway.detail",
             "webdav_WebdavDocumentVersions.lookup", "webdav_WebdavShowDocumentVersions.detail"})
     void screens();
+
+    // база знаний и ИИ-помощник (RAG): регламенты читают дирекция и юрист, правит дирекция
+    @EntityPolicy(entityClass = KnowledgeArticle.class, actions = EntityPolicyAction.READ)
+    @EntityAttributePolicy(entityClass = KnowledgeArticle.class, attributes = "*", action = EntityAttributePolicyAction.VIEW)
+    @MenuPolicy(menuIds = {"wr_KnowledgeAssistantView", "wr_KnowledgeArticle.list"})
+    @ViewPolicy(viewIds = {"wr_KnowledgeAssistantView", "wr_KnowledgeArticle.list", "wr_KnowledgeArticle.detail"})
+    void knowledge();
 }

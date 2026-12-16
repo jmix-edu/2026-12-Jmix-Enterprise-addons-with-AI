@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://KnowledgeArticleListView.title"
+      focusComponent="knowledgeArticlesDataGrid">
+    <data>
+        <collection id="knowledgeArticlesDc" class="com.company.wagonrepair.entity.KnowledgeArticle">
+            <fetchPlan extends="_base"/>
+            <loader id="knowledgeArticlesDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from wr_KnowledgeArticle e order by e.category, e.title]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+        </urlQueryParameters>
+    </facets>
+    <actions>
+        <action id="selectAction" type="lookup_select"/>
+        <action id="discardAction" type="lookup_discard"/>
+    </actions>
+    <layout>
+        <genericFilter id="genericFilter" dataLoader="knowledgeArticlesDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" classNames="buttons-panel">
+            <button action="knowledgeArticlesDataGrid.createAction"/>
+            <button action="knowledgeArticlesDataGrid.editAction"/>
+            <button action="knowledgeArticlesDataGrid.removeAction"/>
+        </hbox>
+        <dataGrid id="knowledgeArticlesDataGrid" width="100%" minHeight="20em" dataContainer="knowledgeArticlesDc"
+                  columnReorderingAllowed="true">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="title"/>
+                <column property="category"/>
+            </columns>
+        </dataGrid>
+        <hbox id="lookupActions" visible="false">
+            <button id="selectButton" action="selectAction"/>
+            <button id="discardButton" action="discardAction"/>
+        </hbox>
+    </layout>
+</view>

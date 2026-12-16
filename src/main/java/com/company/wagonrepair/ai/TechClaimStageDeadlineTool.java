@@ -3,6 +3,7 @@ package com.company.wagonrepair.ai;
 import com.company.wagonrepair.entity.TechClaim;
 import com.company.wagonrepair.entity.TechClaimStage;
 import io.jmix.aitools.tool.AiToolStatusPublisher;
+import com.company.wagonrepair.ai.links.EntityLinks;
 import io.jmix.aitools.tool.JmixAiTool;
 import io.jmix.core.DataManager;
 import io.jmix.core.Messages;
@@ -42,7 +43,8 @@ public class TechClaimStageDeadlineTool implements JmixAiTool {
     }
 
     @Tool(name = "findClaimsWithDueStage",
-            description = "Претензии к депо, у которых срок этапа уже прошёл или истекает в ближайшие N дней")
+            description = "Претензии к депо, у которых срок этапа уже прошёл или истекает в ближайшие N дней. " +
+                    "Номера претензий в результате - ссылки Markdown на карточки, переноси их в ответ без изменений")
     public String findClaimsWithDueStage(
             @ToolParam(description = "На сколько дней вперёд смотреть; если не задано или меньше нуля - 7 дней")
             Integer days,
@@ -89,7 +91,8 @@ public class TechClaimStageDeadlineTool implements JmixAiTool {
         String contractor = claim.getContractor() == null ? "" : claim.getContractor().getName();
         String stage = claim.getStage() == null ? "" : messages.getMessage(claim.getStage());
         String tail = deadlineTail(claim.getStageDeadline(), today);
-        return claim.getNumber() + " | " + contractor + " | " + stage + " | "
+        // номер - ссылкой на карточку: ассистент переносит её в ответ, пользователь переходит в один щелчок
+        return EntityLinks.claimLink(claim) + " | " + contractor + " | " + stage + " | "
                 + claim.getStageDeadline().format(DATE_FORMAT) + " | " + tail;
     }
 

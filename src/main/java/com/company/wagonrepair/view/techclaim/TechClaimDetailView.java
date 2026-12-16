@@ -1,18 +1,27 @@
 package com.company.wagonrepair.view.techclaim;
 
+import com.company.wagonrepair.ai.links.EntityLinks;
+import com.company.wagonrepair.ai.rag.ClaimContextBuilder;
+import com.company.wagonrepair.ai.rag.RagAnswerService;
+import com.company.wagonrepair.ai.rag.RagChatProvider;
 import com.company.wagonrepair.entity.TechClaim;
 import com.company.wagonrepair.entity.TechClaimFile;
 import com.company.wagonrepair.service.ClaimLetterService;
 import com.company.wagonrepair.view.main.MainView;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.details.Details;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.renderer.Renderer;
 import com.vaadin.flow.router.Route;
+import io.jmix.aichat.component.chat.AiChat;
 import io.jmix.core.AccessManager;
+import io.jmix.core.EntityStates;
 import io.jmix.core.Metadata;
 import io.jmix.core.accesscontext.CrudEntityContext;
+import io.jmix.flowui.accesscontext.UiShowViewContext;
 import io.jmix.flowui.Notifications;
 import io.jmix.flowui.UiComponents;
 import io.jmix.flowui.kit.component.button.JmixButton;
@@ -120,5 +129,51 @@ public class TechClaimDetailView extends StandardDetailView<TechClaim> {
                 .processDefinitionKey(PROCESS_KEY)
                 .processInstanceBusinessKey(number)
                 .count() > 0;
+    }
+
+    // ИИ о претензии: чат видит данные этой претензии (только разрешённые атрибуты) и базу знаний
+
+    @Autowired
+    private RagAnswerService ragAnswerService;
+    @Autowired
+    private EntityLinks entityLinks;
+    @Autowired
+    private ClaimContextBuilder claimContextBuilder;
+    @Autowired
+    private EntityStates entityStates;
+
+    @ViewComponent
+    private Details aiDetails;
+    @ViewComponent
+    private AiChat<?> claimChat;
+
+    @Subscribe
+    public void onReady(final ReadyEvent event) {
+        TechClaim claim = getEditedEntity();
+        // у новой претензии нечего обсуждать: данных в базе ещё нет; ИИ - тем, кому открыт помощник
+        boolean persisted = !entityStates.isNew(claim);
+        UiShowViewContext aiAccess = new UiShowViewContext("wr_KnowledgeAssistantView");
+        accessManager.applyRegisteredConstraints(aiAccess);
+        boolean enabled = persisted && aiAccess.isPermitted();
+        aiDetails.setVisible(enabled);
+        if (enabled) {
+            claimChat.setLlmProvider(new RagChatProvider(ragAnswerService, entityLinks::visibleLinks,
+                    () -> claimContextBuilder.describe(claim.getId())));
+        }
+    }
+
+    @Subscribe(id = "aiHintDeadline", subject = "clickListener")
+    public void onAiHintDeadlineClick(final ClickEvent<Button> event) {
+        claimChat.prompt(event.getSource().getText());
+    }
+
+    @Subscribe(id = "aiHintAmount", subject = "clickListener")
+    public void onAiHintAmountClick(final ClickEvent<Button> event) {
+        claimChat.prompt(event.getSource().getText());
+    }
+
+    @Subscribe(id = "aiHintDocuments", subject = "clickListener")
+    public void onAiHintDocumentsClick(final ClickEvent<Button> event) {
+        claimChat.prompt(event.getSource().getText());
     }
 }

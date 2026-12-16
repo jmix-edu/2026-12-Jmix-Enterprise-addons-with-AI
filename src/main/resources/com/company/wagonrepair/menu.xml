@@ -24,6 +24,10 @@
         <item view="wr_Station.map" title="msg://com.company.wagonrepair.view.station/StationMapView.title"/>
         <item view="wr_Railway.list" title="msg://com.company.wagonrepair.view.railway/RailwayListView.title"/>
     </menu>
+    <menu id="aitls">
+        <item view="wr_KnowledgeAssistantView" title="msg://com.company.wagonrepair.view.knowledge/KnowledgeAssistantView.title"/>
+        <item view="wr_KnowledgeArticle.list" title="msg://com.company.wagonrepair.view.knowledge/KnowledgeArticleListView.title"/>
+    </menu>
     <menu id="application" title="msg://com.company.wagonrepair/menu.application.title" opened="false">
         <item view="wr_User.list" title="msg://com.company.wagonrepair.view.user/UserListView.title"/>
     </menu>
