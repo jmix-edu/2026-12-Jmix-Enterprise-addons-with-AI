@@ -2,6 +2,7 @@ package com.company.wagonrepair.security;
 
 import com.company.wagonrepair.entity.*;
 import com.company.wagonrepair.view.techclaim.TechClaimDetailView;
+import io.jmix.bpmflowui.security.role.BpmProcessActorRole;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.role.annotation.EntityAttributePolicy;
@@ -16,9 +17,11 @@ import io.jmix.uiconstraints.annotation.UiComponentPolicyEffect;
 /**
  * Сотрудник депо: ведёт заявки и ремонты своего депо, претензии только смотрит.
  * Ограничение «только своё депо» - в роли {@link DepotOwnDataRole}.
+ * Задачи процессов депо получает свои: устранить нарушения в пакете, подтвердить
+ * дефект по гарантийной заявке, поэтому роль наследует {@link BpmProcessActorRole}.
  */
 @ResourceRole(name = "Сотрудник депо", code = DepotEmployeeRole.CODE)
-public interface DepotEmployeeRole {
+public interface DepotEmployeeRole extends BpmProcessActorRole {
 
     String CODE = "depot-employee";
     String ROW_LEVEL_CODE = DepotOwnDataRole.CODE;

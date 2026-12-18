@@ -58,6 +58,7 @@
             <textArea id="commentField" property="comment" colspan="2"/>
         </formLayout>
         <hbox id="detailActions">
+            <button id="startWarrantyButton" text="msg://startWarranty" visible="false"/>
             <button id="saveAndCloseButton" action="saveCloseAction"/>
             <button id="closeButton" action="closeAction"/>
         </hbox>

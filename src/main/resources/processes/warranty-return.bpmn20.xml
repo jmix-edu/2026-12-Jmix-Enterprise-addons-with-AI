@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:jmix="http://jmix.io/schema/bpm/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.jmix.io/process">
+
+    <!-- Ошибка процесса: бросает её WarrantyReturnService.checkContract, ловит граничное событие на подпроцессе проверок -->
+    <error id="noContractError" errorCode="NO_CONTRACT"/>
+
+    <process id="warranty-return" name="Гарантийный возврат" isExecutable="true">
+
+        <startEvent id="start" name="Заявка по гарантии"/>
+
+        <subProcess id="checks" name="Проверки">
+            <startEvent id="checksStart"/>
+            <parallelGateway id="checksFork"/>
+
+            <userTask id="confirmDefect" name="Подтвердить дефект по заявке ${repairClaim.number}"
+                      flowable:candidateUsers="${depotUserProvider.forClaim(repairClaim)}">
+                <extensionElements>
+                    <jmix:formData type="input-dialog" openMode="DIALOG">
+                        <jmix:formOutcomes>
+                            <jmix:formOutcome id="confirm" caption="Дефект подтверждён"/>
+                            <jmix:formOutcome id="deny" caption="Дефект не подтверждён"/>
+                        </jmix:formOutcomes>
+                    </jmix:formData>
+                </extensionElements>
+            </userTask>
+
+            <!-- асинхронно: проверка идёт в исполнителе заданий, после коммита старта процесса;
+                 обычная ошибка - три попытки и задание в «мёртвые», ошибка процесса (BpmnError) - сразу по схеме -->
+            <serviceTask id="checkContract" name="Найти договор с депо прошлого ремонта"
+                         flowable:async="true"
+                         flowable:expression="${warrantyReturn.checkContract(repairClaim)}"
+                         flowable:resultVariableName="contractNumber"/>
+
+            <parallelGateway id="checksJoin"/>
+            <endEvent id="checksEnd"/>
+
+            <sequenceFlow id="flowChecksStart" sourceRef="checksStart" targetRef="checksFork"/>
+            <sequenceFlow id="flowToConfirm" sourceRef="checksFork" targetRef="confirmDefect"/>
+            <sequenceFlow id="flowToContract" sourceRef="checksFork" targetRef="checkContract"/>
+            <sequenceFlow id="flowConfirmed" sourceRef="confirmDefect" targetRef="checksJoin"/>
+            <sequenceFlow id="flowContractFound" sourceRef="checkContract" targetRef="checksJoin"/>
+            <sequenceFlow id="flowChecksDone" sourceRef="checksJoin" targetRef="checksEnd"/>
+        </subProcess>
+
+        <boundaryEvent id="noContract" name="Нет договора" attachedToRef="checks">
+            <errorEventDefinition errorRef="noContractError"/>
+        </boundaryEvent>
+
+        <serviceTask id="notifyNoContract" name="Сообщить юристам" flowable:type="jmix-send-notification">
+            <extensionElements>
+                <jmix:notification recipientType="expression"
+                                   recipientExpression="${techClaimUserProvider.lawyers()}"
+                                   channels="in-app" contentType="plain">
+                    <jmix:subject>Гарантийная претензия по заявке ${repairClaim.number} невозможна</jmix:subject>
+                    <jmix:body>Нет действующего договора с депо прошлого ремонта на этот вид ремонта. Проверки по заявке ${repairClaim.number} остановлены.</jmix:body>
+                </jmix:notification>
+            </extensionElements>
+        </serviceTask>
+
+        <endEvent id="noContractEnd" name="Нет договора"/>
+
+        <exclusiveGateway id="defectGateway" name="Дефект подтверждён?" default="flowDefectDenied"/>
+
+        <endEvent id="defectDeniedEnd" name="Дефект не подтверждён"/>
+
+        <serviceTask id="createTechClaim" name="Завести претензию"
+                     flowable:expression="${warrantyReturn.createTechClaim(repairClaim, contractNumber)}"
+                     flowable:resultVariableName="techClaim"/>
+
+        <!-- вызов процесса: претензия идёт своим экземпляром «Претензия депо» с бизнес-ключом по номеру претензии,
+             поэтому карточка претензии видит его так же, как запущенный кнопкой -->
+        <callActivity id="claimProcess" name="Претензия депо" calledElement="tech-claim"
+                      flowable:businessKey="${techClaim.number}">
+            <extensionElements>
+                <flowable:in source="techClaim" target="techClaim"/>
+            </extensionElements>
+        </callActivity>
+
+        <endEvent id="claimClosedEnd" name="Претензия закрыта"/>
+
+        <sequenceFlow id="flowStart" sourceRef="start" targetRef="checks"/>
+        <sequenceFlow id="flowChecked" sourceRef="checks" targetRef="defectGateway"/>
+        <sequenceFlow id="flowNoContract" sourceRef="noContract" targetRef="notifyNoContract"/>
+        <sequenceFlow id="flowNoContractNotified" sourceRef="notifyNoContract" targetRef="noContractEnd"/>
+        <sequenceFlow id="flowDefectConfirmed" name="Да" sourceRef="defectGateway" targetRef="createTechClaim">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('confirmDefect_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('confirmDefect_result'), 'confirm')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowDefectDenied" name="Нет" sourceRef="defectGateway" targetRef="defectDeniedEnd"/>
+        <sequenceFlow id="flowClaimCreated" sourceRef="createTechClaim" targetRef="claimProcess"/>
+        <sequenceFlow id="flowClaimClosed" sourceRef="claimProcess" targetRef="claimClosedEnd"/>
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_warranty-return">
+        <bpmndi:BPMNPlane bpmnElement="warranty-return" id="BPMNPlane_warranty-return">
+            <bpmndi:BPMNShape bpmnElement="start" id="BPMNShape_start">
+                <omgdc:Bounds x="40" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checks" id="BPMNShape_checks" isExpanded="true">
+                <omgdc:Bounds x="110" y="50" width="520" height="300"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checksStart" id="BPMNShape_checksStart">
+                <omgdc:Bounds x="142" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checksFork" id="BPMNShape_checksFork">
+                <omgdc:Bounds x="215" y="175" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="confirmDefect" id="BPMNShape_confirmDefect">
+                <omgdc:Bounds x="330" y="80" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checkContract" id="BPMNShape_checkContract">
+                <omgdc:Bounds x="330" y="240" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checksJoin" id="BPMNShape_checksJoin">
+                <omgdc:Bounds x="495" y="175" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="checksEnd" id="BPMNShape_checksEnd">
+                <omgdc:Bounds x="572" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="noContract" id="BPMNShape_noContract">
+                <omgdc:Bounds x="382" y="332" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="notifyNoContract" id="BPMNShape_notifyNoContract">
+                <omgdc:Bounds x="510" y="410" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="noContractEnd" id="BPMNShape_noContractEnd">
+                <omgdc:Bounds x="682" y="432" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="defectGateway" id="BPMNShape_defectGateway">
+                <omgdc:Bounds x="675" y="175" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="defectDeniedEnd" id="BPMNShape_defectDeniedEnd">
+                <omgdc:Bounds x="682" y="302" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="createTechClaim" id="BPMNShape_createTechClaim">
+                <omgdc:Bounds x="780" y="160" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="claimProcess" id="BPMNShape_claimProcess">
+                <omgdc:Bounds x="930" y="160" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="claimClosedEnd" id="BPMNShape_claimClosedEnd">
+                <omgdc:Bounds x="1092" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge bpmnElement="flowChecksStart" id="BPMNEdge_flowChecksStart">
+                <omgdi:waypoint x="178" y="200"/>
+                <omgdi:waypoint x="215" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowToConfirm" id="BPMNEdge_flowToConfirm">
+                <omgdi:waypoint x="240" y="175"/>
+                <omgdi:waypoint x="240" y="120"/>
+                <omgdi:waypoint x="330" y="120"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowToContract" id="BPMNEdge_flowToContract">
+                <omgdi:waypoint x="240" y="225"/>
+                <omgdi:waypoint x="240" y="280"/>
+                <omgdi:waypoint x="330" y="280"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowConfirmed" id="BPMNEdge_flowConfirmed">
+                <omgdi:waypoint x="430" y="120"/>
+                <omgdi:waypoint x="520" y="120"/>
+                <omgdi:waypoint x="520" y="175"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowContractFound" id="BPMNEdge_flowContractFound">
+                <omgdi:waypoint x="430" y="280"/>
+                <omgdi:waypoint x="520" y="280"/>
+                <omgdi:waypoint x="520" y="225"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowChecksDone" id="BPMNEdge_flowChecksDone">
+                <omgdi:waypoint x="545" y="200"/>
+                <omgdi:waypoint x="572" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowStart" id="BPMNEdge_flowStart">
+                <omgdi:waypoint x="76" y="200"/>
+                <omgdi:waypoint x="110" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowChecked" id="BPMNEdge_flowChecked">
+                <omgdi:waypoint x="630" y="200"/>
+                <omgdi:waypoint x="675" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowNoContract" id="BPMNEdge_flowNoContract">
+                <omgdi:waypoint x="400" y="368"/>
+                <omgdi:waypoint x="400" y="450"/>
+                <omgdi:waypoint x="510" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowNoContractNotified" id="BPMNEdge_flowNoContractNotified">
+                <omgdi:waypoint x="610" y="450"/>
+                <omgdi:waypoint x="682" y="450"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowDefectConfirmed" id="BPMNEdge_flowDefectConfirmed">
+                <omgdi:waypoint x="725" y="200"/>
+                <omgdi:waypoint x="780" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowDefectDenied" id="BPMNEdge_flowDefectDenied">
+                <omgdi:waypoint x="700" y="225"/>
+                <omgdi:waypoint x="700" y="302"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowClaimCreated" id="BPMNEdge_flowClaimCreated">
+                <omgdi:waypoint x="880" y="200"/>
+                <omgdi:waypoint x="930" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowClaimClosed" id="BPMNEdge_flowClaimClosed">
+                <omgdi:waypoint x="1030" y="200"/>
+                <omgdi:waypoint x="1092" y="200"/>
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>

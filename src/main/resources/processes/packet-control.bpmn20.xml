@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:jmix="http://jmix.io/schema/bpm/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://www.jmix.io/process">
+
+    <!-- Сообщения от внешней системы документооборота. Отправляет их PacketControlService,
+         когда слушатель видит смену статуса пакета; ключ сопоставления - номер пакета (бизнес-ключ). -->
+    <message id="packetSent" name="packetSent"/>
+    <message id="packetSigned" name="packetSigned"/>
+    <message id="packetViolations" name="packetViolations"/>
+
+    <process id="packet-control" name="Контроль пакета документов" isExecutable="true">
+
+        <startEvent id="start" name="Пакет отправлен">
+            <messageEventDefinition messageRef="packetSent"/>
+        </startEvent>
+
+        <eventBasedGateway id="waitAnswer" name="Ждём ответа"/>
+
+        <intermediateCatchEvent id="signedReceived" name="Подписан">
+            <messageEventDefinition messageRef="packetSigned"/>
+        </intermediateCatchEvent>
+
+        <intermediateCatchEvent id="violationsReceived" name="Нарушения">
+            <messageEventDefinition messageRef="packetViolations"/>
+        </intermediateCatchEvent>
+
+        <intermediateCatchEvent id="answerTimeout" name="Нет ответа">
+            <timerEventDefinition>
+                <timeDuration>${packetControl.answerTimeout()}</timeDuration>
+            </timerEventDefinition>
+        </intermediateCatchEvent>
+
+        <endEvent id="signedEnd" name="Пакет подписан"/>
+
+        <serviceTask id="notifyNoAnswer" name="Напомнить дирекции" flowable:type="jmix-send-notification">
+            <extensionElements>
+                <jmix:notification recipientType="expression"
+                                   recipientExpression="${techClaimUserProvider.directors()}"
+                                   channels="in-app" contentType="plain">
+                    <jmix:subject>Пакет ${packet.number} без ответа</jmix:subject>
+                    <jmix:body>Пакет документов ${packet.number} отправлен, но внешняя система до сих пор не ответила. Процесс продолжает ждать.</jmix:body>
+                </jmix:notification>
+            </extensionElements>
+        </serviceTask>
+
+        <userTask id="fixViolations" name="Устранить нарушения в пакете ${packet.number}"
+                  flowable:candidateUsers="${depotUserProvider.forPacket(packet)}">
+            <extensionElements>
+                <jmix:formData type="input-dialog" openMode="DIALOG">
+                    <jmix:formOutcomes>
+                        <jmix:formOutcome id="resend" caption="Исправлено, отправить снова"/>
+                        <jmix:formOutcome id="withdraw" caption="Отозвать пакет"/>
+                    </jmix:formOutcomes>
+                </jmix:formData>
+            </extensionElements>
+        </userTask>
+
+        <exclusiveGateway id="fixGateway" default="flowResend"/>
+
+        <serviceTask id="resendPacket" name="Отправить пакет снова"
+                     flowable:expression="${packetControl.resend(packet)}"/>
+
+        <serviceTask id="withdrawPacket" name="Отозвать пакет"
+                     flowable:expression="${packetControl.withdraw(packet)}"/>
+
+        <endEvent id="withdrawnEnd" name="Пакет отозван"/>
+
+        <sequenceFlow id="flowStart" sourceRef="start" targetRef="waitAnswer"/>
+        <sequenceFlow id="flowWaitSigned" sourceRef="waitAnswer" targetRef="signedReceived"/>
+        <sequenceFlow id="flowWaitViolations" sourceRef="waitAnswer" targetRef="violationsReceived"/>
+        <sequenceFlow id="flowWaitTimeout" sourceRef="waitAnswer" targetRef="answerTimeout"/>
+        <sequenceFlow id="flowSigned" sourceRef="signedReceived" targetRef="signedEnd"/>
+        <sequenceFlow id="flowViolations" sourceRef="violationsReceived" targetRef="fixViolations"/>
+        <sequenceFlow id="flowTimeout" sourceRef="answerTimeout" targetRef="notifyNoAnswer"/>
+        <sequenceFlow id="flowReminded" sourceRef="notifyNoAnswer" targetRef="waitAnswer"/>
+        <sequenceFlow id="flowFixed" sourceRef="fixViolations" targetRef="fixGateway"/>
+        <sequenceFlow id="flowResend" name="Отправить снова" sourceRef="fixGateway" targetRef="resendPacket"/>
+        <sequenceFlow id="flowWithdraw" name="Отозвать" sourceRef="fixGateway" targetRef="withdrawPacket">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${execution.getVariable('fixViolations_result') != null && bpm_UserTaskResults.containsOutcome(execution.getVariable('fixViolations_result'), 'withdraw')}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowResent" sourceRef="resendPacket" targetRef="waitAnswer"/>
+        <sequenceFlow id="flowWithdrawn" sourceRef="withdrawPacket" targetRef="withdrawnEnd"/>
+    </process>
+
+    <bpmndi:BPMNDiagram id="BPMNDiagram_packet-control">
+        <bpmndi:BPMNPlane bpmnElement="packet-control" id="BPMNPlane_packet-control">
+            <bpmndi:BPMNShape bpmnElement="start" id="BPMNShape_start">
+                <omgdc:Bounds x="40" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="waitAnswer" id="BPMNShape_waitAnswer">
+                <omgdc:Bounds x="135" y="175" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="signedReceived" id="BPMNShape_signedReceived">
+                <omgdc:Bounds x="262" y="62" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="violationsReceived" id="BPMNShape_violationsReceived">
+                <omgdc:Bounds x="262" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="answerTimeout" id="BPMNShape_answerTimeout">
+                <omgdc:Bounds x="262" y="422" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="signedEnd" id="BPMNShape_signedEnd">
+                <omgdc:Bounds x="862" y="62" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="notifyNoAnswer" id="BPMNShape_notifyNoAnswer">
+                <omgdc:Bounds x="370" y="400" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="fixViolations" id="BPMNShape_fixViolations">
+                <omgdc:Bounds x="370" y="160" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="fixGateway" id="BPMNShape_fixGateway">
+                <omgdc:Bounds x="545" y="175" width="50" height="50"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="resendPacket" id="BPMNShape_resendPacket">
+                <omgdc:Bounds x="520" y="290" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="withdrawPacket" id="BPMNShape_withdrawPacket">
+                <omgdc:Bounds x="670" y="160" width="100" height="80"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape bpmnElement="withdrawnEnd" id="BPMNShape_withdrawnEnd">
+                <omgdc:Bounds x="862" y="182" width="36" height="36"/>
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge bpmnElement="flowStart" id="BPMNEdge_flowStart">
+                <omgdi:waypoint x="76" y="200"/>
+                <omgdi:waypoint x="135" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowWaitSigned" id="BPMNEdge_flowWaitSigned">
+                <omgdi:waypoint x="160" y="175"/>
+                <omgdi:waypoint x="160" y="80"/>
+                <omgdi:waypoint x="262" y="80"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowWaitViolations" id="BPMNEdge_flowWaitViolations">
+                <omgdi:waypoint x="185" y="200"/>
+                <omgdi:waypoint x="262" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowWaitTimeout" id="BPMNEdge_flowWaitTimeout">
+                <omgdi:waypoint x="160" y="225"/>
+                <omgdi:waypoint x="160" y="440"/>
+                <omgdi:waypoint x="262" y="440"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowSigned" id="BPMNEdge_flowSigned">
+                <omgdi:waypoint x="298" y="80"/>
+                <omgdi:waypoint x="862" y="80"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowViolations" id="BPMNEdge_flowViolations">
+                <omgdi:waypoint x="298" y="200"/>
+                <omgdi:waypoint x="370" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowTimeout" id="BPMNEdge_flowTimeout">
+                <omgdi:waypoint x="298" y="440"/>
+                <omgdi:waypoint x="370" y="440"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowReminded" id="BPMNEdge_flowReminded">
+                <omgdi:waypoint x="420" y="480"/>
+                <omgdi:waypoint x="420" y="520"/>
+                <omgdi:waypoint x="110" y="520"/>
+                <omgdi:waypoint x="110" y="200"/>
+                <omgdi:waypoint x="135" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowFixed" id="BPMNEdge_flowFixed">
+                <omgdi:waypoint x="470" y="200"/>
+                <omgdi:waypoint x="545" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowResend" id="BPMNEdge_flowResend">
+                <omgdi:waypoint x="570" y="225"/>
+                <omgdi:waypoint x="570" y="290"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowWithdraw" id="BPMNEdge_flowWithdraw">
+                <omgdi:waypoint x="595" y="200"/>
+                <omgdi:waypoint x="670" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowResent" id="BPMNEdge_flowResent">
+                <omgdi:waypoint x="520" y="330"/>
+                <omgdi:waypoint x="110" y="330"/>
+                <omgdi:waypoint x="110" y="200"/>
+                <omgdi:waypoint x="135" y="200"/>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge bpmnElement="flowWithdrawn" id="BPMNEdge_flowWithdrawn">
+                <omgdi:waypoint x="770" y="200"/>
+                <omgdi:waypoint x="862" y="200"/>
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</definitions>
